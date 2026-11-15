@@ -1,0 +1,58 @@
+name: database
+
+on:
+  pull_request:
+    paths:
+      - "backend/db/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - ".github/workflows/database.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/db/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - ".github/workflows/database.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: ariga/setup-atlas@v0
+
+      - name: Migration checksums are up to date
+        working-directory: backend/db
+        run: |
+          atlas migrate hash --dir file://core/migrations
+          atlas migrate hash --dir file://payments/migrations
+          git diff --exit-code -- core/migrations/atlas.sum payments/migrations/atlas.sum
+
+      - name: Build both databases, run the rule tests, seed, integrity checks
+        working-directory: backend
+        env:
+          TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+        run: go test ./db/... -count=1 -v

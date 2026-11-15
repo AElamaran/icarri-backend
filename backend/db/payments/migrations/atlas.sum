@@ -1,0 +1,8 @@
+h1:qMgz1nh82LtCL9nqm3toQTWfHsPwxpXduXPAhAIvROQ=
+20261116000100_extensions_and_schemas.sql h1:ll4ZIJdSDfclvzbRAUuIE8Er/+A3dTSb6QrKsS16LRA=
+20261116000200_platform_functions.sql h1:X8bAh7TsHkL2gSJxyLIws/XTtTfe5OIepkXNijkjAO0=
+20261116000300_platform_tables.sql h1:T2b2dhLhGnLlCazEcVLmYrrR4o4l9mvgs6ic+t7ni9Y=
+20261116000400_ledger.sql h1:7T5LQ51jzMZk6SmiEI/kipgDACSYWWeTdg2BOqOTDBE=
+20261116000500_payments.sql h1:KjG7+O+7bCFRITZYWNFxLJ+exWxsyn+Qwjh6CFez5hA=
+20261116000600_seed_platform_accounts.sql h1:jAkRzlLshOsYFFRI91M5rz68bxWcx68vuWubCTVzNOA=
+20261116000700_roles_and_grants.sql h1:mGoh7DE+1/rIIvsmIKlmfQGgmvMjRkZlAijGwY3n7qk=

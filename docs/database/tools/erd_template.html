@@ -1,0 +1,1004 @@
+<meta charset="utf-8">
+<title>Icarri Phase 1 Data Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@600;700&display=swap">
+<style>
+/* Layout: an engineering spec sheet. One reading column for the argument,
+   a full-width working canvas for the ER diagram, numbered sections so the
+   team can say "see 6.3" in the review meeting. */
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f6;
+  --ink: #101a2b;
+  --ink-2: #435168;
+  --ink-3: #6a7890;
+  --line: #d8dfe9;
+  --accent: oklch(52% 0.15 250);
+  --accent-ink: #ffffff;
+  --accent-soft: oklch(94.5% 0.03 250);
+  --ok: #1b7a50;
+  --warn: #9a5a00;
+  --bad: #b42318;
+  --edge: #8794a8;
+  --edge-ref: oklch(58% 0.12 250);
+  --mod-l: 46%;
+  --mod-c: 0.12;
+  --mod-bg-l: 95.5%;
+  --mod-bg-c: 0.03;
+  --f-display: 'Sora', 'Segoe UI', system-ui, sans-serif;
+  --f-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --measure: 68ch;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1119; --surface: #111a26; --surface-2: #172231; --ink: #e6ecf4; --ink-2: #a7b4c6; --ink-3: #7d8ba1;
+    --line: #233046; --accent: oklch(72% 0.12 250); --accent-ink: #0b1119; --accent-soft: oklch(28% 0.05 250);
+    --ok: #4cc38a; --warn: #e0a345; --bad: #f97066; --edge: #6b7a91; --edge-ref: oklch(70% 0.11 250);
+    --mod-l: 78%; --mod-c: 0.11; --mod-bg-l: 25%; --mod-bg-c: 0.035; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1119; --surface: #111a26; --surface-2: #172231; --ink: #e6ecf4; --ink-2: #a7b4c6; --ink-3: #7d8ba1;
+  --line: #233046; --accent: oklch(72% 0.12 250); --accent-ink: #0b1119; --accent-soft: oklch(28% 0.05 250);
+  --ok: #4cc38a; --warn: #e0a345; --bad: #f97066; --edge: #6b7a91; --edge-ref: oklch(70% 0.11 250);
+  --mod-l: 78%; --mod-c: 0.11; --mod-bg-l: 25%; --mod-bg-c: 0.035; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+a { color: var(--accent); }
+code, .mono { font-family: var(--f-mono); font-size: 0.88em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; letter-spacing: -0.01em; margin: 0; }
+h1 { font-size: clamp(28px, 4.2vw, 42px); line-height: 1.12; }
+h2 { font-size: 23px; line-height: 1.25; }
+h3 { font-size: 16px; line-height: 1.35; }
+p { margin: 0; max-width: var(--measure); }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+
+/* header + nav */
+.top { padding-block: 40px 22px; display: grid; gap: 14px; }
+.lede { font-size: 17px; color: var(--ink-2); }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.fact { font: 500 12.5px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fact b { color: var(--ink); font-weight: 500; }
+.fact.good { border-color: color-mix(in oklch, var(--ok) 45%, var(--line)); color: var(--ok); }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; scrollbar-width: thin; }
+nav.toc a { flex: none; font-size: 13px; text-decoration: none; color: var(--ink-2); padding: 5px 9px; border-radius: 6px; white-space: nowrap; }
+nav.toc a:hover { background: var(--surface-2); color: var(--ink); }
+
+section { padding-block: 44px 8px; display: grid; gap: 18px; scroll-margin-top: 56px; }
+section > header { display: grid; gap: 6px; }
+.num { font: 500 13px/1 var(--f-mono); color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card p, .card li { color: var(--ink-2); font-size: 14px; }
+.card h3 { color: var(--ink); }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.why { font-size: 13.5px; color: var(--ink-3); }
+.why b { color: var(--ink-2); font-weight: 600; }
+
+/* tables */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px/1.3 var(--f-body); color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; background: var(--surface-2); position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip { display: inline-block; font: 500 11.5px/1.5 var(--f-mono); padding: 0 6px; border-radius: 4px; background: var(--surface-2); color: var(--ink-2); margin: 1px 2px 1px 0; white-space: nowrap; }
+.chip.mod { background: oklch(var(--mod-bg-l) var(--mod-bg-c) var(--h)); color: oklch(var(--mod-l) var(--mod-c) var(--h)); cursor: pointer; border: 0; }
+.chip.mod:hover { outline: 1px solid oklch(var(--mod-l) var(--mod-c) var(--h)); }
+.pill { font: 600 11px/1.6 var(--f-body); padding: 1px 7px; border-radius: 999px; letter-spacing: 0.02em; }
+.pill.ok { color: var(--ok); background: color-mix(in oklch, var(--ok) 13%, transparent); }
+.pill.warn { color: var(--warn); background: color-mix(in oklch, var(--warn) 14%, transparent); }
+
+/* flows */
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: s; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding-bottom: 14px; position: relative; }
+ol.steps > li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--f-mono); background: var(--accent-soft); color: var(--accent); }
+ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 12.5px; top: 28px; bottom: 2px; width: 1px; background: var(--line); }
+.step-t { font-weight: 600; font-size: 14px; }
+.step-d { font-size: 13.5px; color: var(--ink-2); }
+.step-d code { font-size: 12px; }
+
+/* module map */
+.dbbox { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--surface); display: grid; gap: 12px; min-width: 0; }
+.dbbox > .hd { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+.dbbox .sub { font-size: 13px; color: var(--ink-3); }
+.schemas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.schema { border-radius: 7px; padding: 10px 12px; background: oklch(var(--mod-bg-l) var(--mod-bg-c) var(--h)); display: grid; gap: 6px; align-content: start; }
+.schema .nm { font: 600 13px/1.2 var(--f-mono); color: oklch(var(--mod-l) var(--mod-c) var(--h)); display: flex; justify-content: space-between; gap: 8px; }
+.schema .nm span { color: var(--ink-3); font-weight: 400; }
+.schema p { font-size: 12.5px; color: var(--ink-2); }
+.schema .ts { display: flex; flex-wrap: wrap; gap: 3px; }
+.schema .ts button { font: 400 11.5px/1.5 var(--f-mono); border: 0; border-radius: 4px; padding: 0 5px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.schema .ts button:hover { color: var(--ink); outline: 1px solid var(--line); }
+
+/* ERD */
+.erd { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.erd-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.views { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; scrollbar-width: thin; padding-bottom: 2px; }
+.views button { flex: none; font: 500 12.5px/1 var(--f-body); padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.views button i { width: 8px; height: 8px; border-radius: 2px; background: oklch(var(--mod-l) var(--mod-c) var(--h)); }
+.views button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tools { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.tools input[type="search"] { font: 13px var(--f-body); padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 190px; }
+.tools label { font-size: 12.5px; color: var(--ink-2); display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.tools button { font: 600 14px/1 var(--f-body); width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.tools button.txt { width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 500; }
+.canvas { position: relative; height: min(74vh, 760px); min-height: 420px; background:
+  radial-gradient(circle, color-mix(in srgb, var(--line) 75%, transparent) 1px, transparent 1.2px) 0 0 / 22px 22px, var(--bg); touch-action: none; cursor: grab; }
+.canvas.dragging { cursor: grabbing; }
+.canvas svg { width: 100%; height: 100%; display: block; user-select: none; }
+.hint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 3px 7px; pointer-events: none; }
+.panel { border-left: 1px solid var(--line); overflow-y: auto; height: min(74vh, 760px); min-height: 420px; padding: 16px; display: grid; gap: 14px; align-content: start; background: var(--surface); }
+.panel .empty { color: var(--ink-3); font-size: 13.5px; display: grid; gap: 10px; }
+.legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); align-items: center; }
+.legend svg { vertical-align: middle; }
+@media (max-width: 900px) {
+  .erd { grid-template-columns: minmax(0, 1fr); }
+  .panel { border-left: 0; border-top: 1px solid var(--line); height: auto; max-height: 70vh; min-height: 0; }
+  .tools { margin-left: 0; }
+  .tools input[type="search"] { width: 150px; }
+}
+
+/* SVG diagram */
+.node .box { fill: var(--surface); stroke: var(--line); }
+.node.stub .box { stroke-dasharray: 4 3; fill: var(--surface-2); }
+.node .head { fill: oklch(var(--mod-bg-l) var(--mod-bg-c) var(--h)); }
+.node .tname { font: 600 12.5px var(--f-mono); fill: var(--ink); }
+.node .tschema { font: 500 10.5px var(--f-mono); fill: oklch(var(--mod-l) var(--mod-c) var(--h)); }
+.node .cname { font: 400 11.5px var(--f-mono); fill: var(--ink); }
+.node .cname.null { fill: var(--ink-3); }
+.node .cname.pk { font-weight: 500; }
+.node .ctype { font: 400 10.5px var(--f-mono); fill: var(--ink-3); }
+.node .aud { font: italic 400 10.5px var(--f-mono); fill: var(--ink-3); }
+.node .bdg { font: 600 8.5px var(--f-mono); }
+.node .bdg.pk { fill: var(--accent); }
+.node .bdg.fk { fill: var(--ink-2); }
+.node .bdg.uq { fill: var(--ink-3); }
+.node .bdg.rf { fill: var(--edge-ref); }
+.node .lock { fill: none; stroke: var(--warn); stroke-width: 1.2; }
+.node .rowbg { fill: transparent; }
+.node .row:hover .rowbg { fill: var(--accent-soft); }
+.node { cursor: pointer; }
+.node.sel .box { stroke: var(--accent); stroke-width: 2; }
+.edge path, .edge line { fill: none; stroke: var(--edge); stroke-width: 1.2; }
+.edge circle { fill: var(--surface); stroke: var(--edge); stroke-width: 1.2; }
+.edge.ref path, .edge.ref line { stroke: var(--edge-ref); }
+.edge.ref path { stroke-dasharray: 5 4; }
+.edge.ref circle { stroke: var(--edge-ref); }
+svg.focus .edge { opacity: 0.12; }
+svg.focus .node { opacity: 0.35; }
+svg.focus .edge.hl { opacity: 1; }
+svg.focus .edge.hl path, svg.focus .edge.hl line, svg.focus .edge.hl circle { stroke-width: 2; }
+svg.focus .node.hl { opacity: 1; }
+
+/* detail panel + dictionary */
+.dt-head { display: grid; gap: 6px; }
+.dt-title { font: 600 15px/1.3 var(--f-mono); word-break: break-word; }
+.dt-desc { font-size: 13.5px; color: var(--ink-2); }
+.dt-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font: 500 11px/1.6 var(--f-mono); padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--ink-2); }
+.tag.t-audited { color: var(--ok); border-color: color-mix(in oklch, var(--ok) 40%, var(--line)); }
+.tag.t-append-only, .tag.t-ledger { color: var(--warn); border-color: color-mix(in oklch, var(--warn) 40%, var(--line)); }
+.tag.t-change-log, .tag.t-status-history { color: var(--accent); border-color: color-mix(in oklch, var(--accent) 40%, var(--line)); }
+.dt h4 { font: 600 11.5px/1 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin: 6px 0 6px; }
+.dt table { font-size: 12.5px; }
+.dt td, .dt th { padding: 5px 7px; }
+.dt td.cn { font-family: var(--f-mono); white-space: nowrap; }
+.dt td.ty { font-family: var(--f-mono); color: var(--ink-3); white-space: nowrap; }
+.dt td.nt { color: var(--ink-2); min-width: 160px; }
+.dt .k { font: 600 9.5px/1 var(--f-mono); padding: 2px 4px; border-radius: 3px; margin-right: 2px; background: var(--surface-2); color: var(--ink-2); }
+.dt .k.pk { background: var(--accent-soft); color: var(--accent); }
+.dt .rel { display: grid; gap: 3px; font-size: 12.5px; }
+.dt .rel button { all: unset; cursor: pointer; font-family: var(--f-mono); color: var(--accent); }
+.dt .rel button:hover { text-decoration: underline; }
+.dt .ix { font-size: 12.5px; display: grid; gap: 6px; }
+.dt .ix div { display: grid; gap: 1px; }
+.dt .ix code { word-break: break-word; }
+.dt .ix span { color: var(--ink-3); font-size: 12px; }
+.dict-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dict-tools input { font: 14px var(--f-body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); width: min(360px, 100%); }
+.dict { display: grid; gap: 8px; }
+.dict details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.dict summary { cursor: pointer; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; list-style: none; }
+.dict summary::-webkit-details-marker { display: none; }
+.dict summary .sn { font: 500 13.5px var(--f-mono); }
+.dict summary .sd { font-size: 13px; color: var(--ink-3); flex: 1 1 280px; min-width: 0; }
+.dict details[open] summary { border-bottom: 1px solid var(--line); }
+.dict .dt { padding: 12px 14px; }
+pre.sql { margin: 0; font: 12.5px/1.55 var(--f-mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; color: var(--ink); }
+pre.sql .c { color: var(--ink-3); }
+.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; font-size: 14px; color: var(--ink-2); max-width: var(--measure); }
+.qs { display: grid; gap: 10px; counter-reset: q; }
+.qs > div { display: grid; grid-template-columns: 30px 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.qs > div::before { counter-increment: q; content: "Q" counter(q); font: 600 12px/1.9 var(--f-mono); color: var(--accent); }
+.qs b { display: block; font-size: 14px; }
+.qs span { font-size: 13.5px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Multi Service Ride · database design for review</div>
+    <h1>Icarri Phase 1 Data Model</h1>
+    <p class="lede">A normalised PostgreSQL design for the Home, Drive and Profile screens of the customer and driver apps. It is built to the agreed architecture: modular monolith, isolated payments, Redis, Sri Lanka first, ready to grow 50×.</p>
+    <div class="facts" id="facts"></div>
+  </header>
+</div>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#understanding">1 Understanding</a>
+    <a href="#screens">2 Screens → data</a>
+    <a href="#flows">3 Flows</a>
+    <a href="#map">4 Data map</a>
+    <a href="#erd">5 ER diagram</a>
+    <a href="#decisions">6 Design decisions</a>
+    <a href="#audit">7 Audit &amp; logs</a>
+    <a href="#performance">8 Performance</a>
+    <a href="#security">9 Security</a>
+    <a href="#redis">10 Redis</a>
+    <a href="#ops">11 Policies</a>
+    <a href="#verified">12 Verified</a>
+    <a href="#questions">13 Open questions</a>
+    <a href="#dictionary">14 Dictionary</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="understanding">
+  <header><span class="num">1</span><h2>What we understood</h2></header>
+  <p>Multi Service Ride is one marketplace with four services: seat booking, parcel sharing, a ticket and voucher marketplace, and offers with loyalty. A wallet and driver payouts sit underneath all four. Customers and drivers use separate mobile apps on one backend. The first release covers three tabs, for both roles.</p>
+  <div class="grid3">
+    <div class="card">
+      <h3>Home</h3>
+      <p>Greeting, current place, role and wallet balance; the four service tiles; Recent Activity with a <em>Track ›</em> shortcut; the notification bell and chat.</p>
+    </div>
+    <div class="card">
+      <h3>Drive (Rides tab)</h3>
+      <p>Customer: find a ride by route, date and vehicle type, see seats left, pick a seat on the seat map, hold, pay, track, chat, rate. Or request a ride now. Driver: go online, post availability, see the seat map of each posting, accept or reject nearby requests.</p>
+    </div>
+    <div class="card">
+      <h3>Profile</h3>
+      <p>Name, masked phone and email, ID Verified, driver rating; Client / Driver-Owner switch; driver tools (online, earnings, payout); wallet, top-up, payment methods; saved addresses, notification preferences, terms; log out.</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Architecture we design to</h3>
+      <ul class="plain">
+        <li>Core API is a modular monolith in Go (sqlc + pgx): <b>one Postgres schema per module</b>; modules never read each other's tables.</li>
+        <li>Payments &amp; Wallet is a separate service with its <b>own database and credentials</b>; double-entry ledger in cents.</li>
+        <li>Realtime gateway keeps live driver positions in <b>Redis GEO</b>; it batches trip samples into the core.</li>
+        <li>Notifications consume events only; transactional outbox + Pub/Sub; idempotency everywhere.</li>
+        <li>PostGIS for points, routes and radius search; R2 for KYC files and photos.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Roles in scope</h3>
+      <ul class="plain">
+        <li><b>Customer</b> books seats, requests rides, pays, rates.</li>
+        <li><b>Driver / Owner</b> registers vehicles, passes KYC, posts trips, accepts requests, earns.</li>
+        <li><b>Staff</b> (support, finance, admin, super-admin) reviews KYC, handles SOS, approves payouts, through the admin console with SSO.</li>
+        <li>One person can hold several roles on <b>one account</b>, so the prototype's Client ↔ Driver switch is a role check, not a second sign-up.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <header><span class="num">2</span><h2>Screens → data</h2><p>Every element of the prototype in scope and the tables that serve it. Click a table name to open it in the diagram.</p></header>
+  <div class="tbl"><table id="screenTable">
+    <thead><tr><th>Screen</th><th>Customer</th><th>Driver</th><th>Tables</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section id="flows">
+  <header><span class="num">3</span><h2>Key flows and what the database guarantees</h2><p>Steps are in the order they happen. Each one names the rows written and the rule the database enforces, so no single bug in the API can break it.</p></header>
+  <div class="grid2">
+    <div class="card">
+      <h3>Customer books a seat</h3>
+      <ol class="steps">
+        <li><div><div class="step-t">Search</div><div class="step-d">Partial index on bookable trips by route and date, plus GiST "near me". Driver name, rating and badge come from <code>trips.user_cards</code> in the same query.</div></div></li>
+        <li><div><div class="step-t">Open seat map</div><div class="step-d"><code>trip_seats</code> (copied from the vehicle layout at posting) + taken seats from <code>booking_seats</code>.</div></div></li>
+        <li><div><div class="step-t">Hold for 10 minutes</div><div class="step-d">Insert <code>bookings</code> (HELD) and <code>booking_seats</code>. A partial unique index makes a second hold on the same seat fail; a trigger lowers <code>seats_available</code>, which can never go below 0.</div></div></li>
+        <li><div><div class="step-t">Pay</div><div class="step-d">Payments service creates one <code>payment_intents</code> row (only one live charge per booking). Wallet: customer wallet → escrow in the ledger. Cash: booking confirmed as <code>CASH_DUE</code>.</div></div></li>
+        <li><div><div class="step-t">Confirmed</div><div class="step-d">Status change writes <code>booking_status_history</code> automatically, and <code>booking.confirmed</code> goes to the outbox in the same transaction. Home feed, SMS and push follow from that event.</div></div></li>
+        <li><div><div class="step-t">Track and chat</div><div class="step-d">Live position from Redis; trip path into <code>tracking.location_samples</code>; one <code>chat.conversations</code> row per booking; share link and SOS on the booking.</div></div></li>
+        <li><div><div class="step-t">Complete and rate</div><div class="step-d">Escrow → driver earnings, commission → platform; one <code>earning_items</code> row; one rating per person per booking.</div></div></li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Driver goes from sign-up to payout</h3>
+      <ol class="steps">
+        <li><div><div class="step-t">Sign in with OTP</div><div class="step-d">One <code>identity.users</code> row (phone encrypted, blind index for lookup); DRIVER added to <code>user_roles</code>; <code>driver_profiles</code> starts ONBOARDING.</div></div></li>
+        <li><div><div class="step-t">KYC</div><div class="step-d">NIC and licence in <code>driver_documents</code> (number encrypted; the same NIC cannot back two accounts); scans in R2. Admin approval is logged in the audit and status history.</div></div></li>
+        <li><div><div class="step-t">Register a vehicle</div><div class="step-d"><code>fleet.vehicles</code> with plate uniqueness, seat layout, registration, revenue licence and insurance with expiry dates.</div></div></li>
+        <li><div><div class="step-t">Go online</div><div class="step-d">One open <code>driver_shifts</code> row (a second is impossible); position goes to Redis GEO.</div></div></li>
+        <li><div><div class="step-t">Post availability or accept a request</div><div class="step-d">A <code>trips</code> row with a vehicle snapshot; a driver or vehicle cannot be on two overlapping trips. For requests, only one driver can win the race.</div></div></li>
+        <li><div><div class="step-t">Run the trip</div><div class="step-d">Trip and booking status histories record every step, with who did it and the trace id.</div></div></li>
+        <li><div><div class="step-t">Earnings and payout</div><div class="step-d">The open weekly <code>settlements</code> row carries running totals (gross, 15% commission, net). Payouts go to a verified bank account after a 48-hour cool-down, with two approvers above the threshold.</div></div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Customer requests a ride now (on demand)</h3>
+    <p>The request goes into <code>dispatch.ride_requests</code> (one active request per customer). The service matches drivers from Redis GEO and writes one <code>ride_request_offers</code> row per driver asked. The first driver to accept wins, enforced by a unique index on the accepted offer. Acceptance creates an ON_DEMAND trip and booking, so tracking, payment, chat and rating reuse exactly the seat-booking path. There is no second model to keep in sync.</p>
+  </div>
+</section>
+
+<section id="map">
+  <header><span class="num">4</span><h2>Data map</h2><p>Two PostgreSQL databases, one schema per module. Solid lines in the diagram are real foreign keys (inside a module); dashed lines are references across modules, which hold the id only. That way any module can later become its own service without a rewrite, as the architecture requires.</p></header>
+  <div id="dbmap" class="grid2"></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Redis (Memorystore / Upstash)</h3>
+      <p>Fast, short-lived state only: OTP codes, rate limits, the session deny-list, online driver GEO index, seat-hold timers, search and profile caches. Postgres stays the source of truth for everything that must survive a restart (see section 10).</p>
+    </div>
+    <div class="card">
+      <h3>Cloudflare R2</h3>
+      <p>KYC scans in a private bucket served only through short-lived signed URLs; vehicle photos and avatars through the CDN with resized thumbnails. The database stores object keys and SHA-256 hashes, never the files.</p>
+    </div>
+  </div>
+</section>
+
+<section id="erd">
+  <header><span class="num">5</span><h2>ER diagram</h2><p>Choose a module. Click a table for its columns, keys, indexes and rules; hover a column for its note. Crow's-foot notation: the fork is the "many" side, the bar is "exactly one", the ring is "zero".</p></header>
+  <div class="erd">
+    <div class="erd-bar">
+      <div class="views" id="views" role="group" aria-label="Module"></div>
+      <div class="tools">
+        <input type="search" id="find" list="tableList" placeholder="Find a table…" aria-label="Find a table">
+        <datalist id="tableList"></datalist>
+        <label><input type="checkbox" id="showAudit"> audit columns</label>
+        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+        <button type="button" class="txt" id="zoomFit">Fit</button>
+      </div>
+    </div>
+    <div class="canvas" id="canvas"><svg id="svg" role="img" aria-label="Entity relationship diagram"></svg><div class="hint">Drag to pan · Ctrl/⌘ + scroll to zoom · Fit shows the whole module</div></div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+    <div class="legend">
+      <span><b class="mono" style="color:var(--accent)">PK</b> primary key</span>
+      <span><b class="mono">FK</b> foreign key</span>
+      <span><b class="mono" style="color:var(--ink-3)">UQ</b> unique</span>
+      <span><b class="mono" style="color:var(--edge-ref)">↗</b> reference to another module (id only)</span>
+      <span><svg width="14" height="12" aria-hidden="true"><rect x="2.5" y="5" width="9" height="6" rx="1" fill="none" stroke="var(--warn)" stroke-width="1.2"/><path d="M4.5 5V3.6a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="var(--warn)" stroke-width="1.2"/></svg> encrypted column</span>
+      <span><span class="mono" style="color:var(--ink-3)">grey name, type?</span> nullable</span>
+      <span><svg width="46" height="12" aria-hidden="true"><line x1="0" y1="6" x2="46" y2="6" stroke="var(--edge)" stroke-width="1.2"/></svg> foreign key</span>
+      <span><svg width="46" height="12" aria-hidden="true"><line x1="0" y1="6" x2="46" y2="6" stroke="var(--edge-ref)" stroke-width="1.2" stroke-dasharray="5 4"/></svg> cross-module reference</span>
+      <span>dashed box = table from another module</span>
+    </div>
+  </div>
+</section>
+
+<section id="decisions">
+  <header><span class="num">6</span><h2>Design decisions</h2><p>Each decision says what we chose and why, so the team can challenge the reasoning, not just the result.</p></header>
+  <div class="grid2">
+    <div class="card"><h3>6.1 Normalised to 3NF, with listed exceptions</h3><p>Every fact lives in one place. The few deliberate copies are listed in 6.10, each with the reason and the mechanism that keeps it correct.</p></div>
+    <div class="card"><h3>6.2 One account, many roles</h3><p><code>identity.users</code> is the person; <code>user_roles</code> says what they may be; <code>driver_profiles.status</code> says whether they may drive right now. Suspending a driver never touches their customer side.</p></div>
+    <div class="card"><h3>6.3 Foreign keys inside a module, ids across</h3><p>Modules link by id with a <code>-- ref:</code> marker. Users are anonymised, never deleted, so those ids stay valid forever, and the nightly check C07 catches any orphan. Extracting dispatch or payments later is a deployment change, not a schema rewrite.</p></div>
+    <div class="card"><h3>6.4 One trip model for scheduled and on-demand</h3><p>Posted availability and accepted requests are both <code>trips</code> with <code>bookings</code>. Tracking, payment, chat, rating and earnings are written once.</p></div>
+    <div class="card"><h3>6.5 Double booking is impossible, not unlikely</h3><p>Four layers: a unique index on live seats; a composite FK so a booking can only take seats on its own trip; a trigger-kept counter with <code>CHECK (seats_available ≥ 0)</code>; and a 10-minute hold released by a job. Tested under the app role.</p></div>
+    <div class="card"><h3>6.6 Money is sacred</h3><p>A separate database and role. Double-entry ledger, append-only, debits = credits checked at commit, overdraft refused by the database, escrow until trip completion, one live charge per booking, idempotency keys on every posting, two approvers for large payouts.</p></div>
+    <div class="card"><h3>6.7 State machines leave a trail by themselves</h3><p>Status is <code>text</code> + <code>CHECK</code>. A trigger writes every transition, with actor, reason and trace id, into an append-only history, so no developer can forget to log it.</p></div>
+    <div class="card"><h3>6.8 Text + CHECK instead of Postgres ENUM</h3><p>ENUM values are awkward to remove or rename in migrations. Code-owned states use CHECK lists; business-managed lists (vehicle types, documents, places) are <code>ref</code> tables admins can extend without a release.</p></div>
+    <div class="card"><h3>6.9 Personal data is encrypted in the column</h3><p>Phone, email, NIC, licence, bank account and card token are stored as ciphertext (<code>_enc</code>), found by a keyed blind index (<code>_bidx</code>) and shown masked (<code>_hint</code>). A stolen backup or a reporting user sees nothing readable.</p></div>
+    <div class="card">
+      <h3>6.10 Deliberate copies (denormalisation)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Copy</th><th>Why</th><th>Kept correct by</th></tr></thead>
+        <tbody>
+          <tr><td><code>trips.seats_available</code></td><td>"6/15 seats left" without counting</td><td>trigger on booking_seats + CHECK</td></tr>
+          <tr><td>vehicle plate / name on <code>trips</code></td><td>the plate used on that day is a historical fact</td><td>immutable snapshot</td></tr>
+          <tr><td>price / fare on <code>bookings</code></td><td>later price edits must not change a sold seat</td><td>CHECK on fare maths</td></tr>
+          <tr><td><code>trips.user_cards</code></td><td>search shows name + rating in one query</td><td>event projector, version check, C10</td></tr>
+          <tr><td><code>account_balances</code></td><td>wallet on Home is one read</td><td>ledger trigger, P01 nightly</td></tr>
+          <tr><td>open <code>settlements</code> totals</td><td>Earnings header is one row</td><td>same transaction as earning item, P06</td></tr>
+          <tr><td><code>activity.feed_items</code></td><td>Home feed without cross-module joins</td><td>idempotent projector, rebuildable</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="audit">
+  <header><span class="num">7</span><h2>Audit, logs and traceability</h2><p>Every row says who created and last changed it, and when. On top of that, five layers each answer a different question, all joined by one trace id.</p></header>
+  <div class="tbl"><table>
+    <thead><tr><th>Layer</th><th>Answers</th><th>Written by</th><th>Kept</th></tr></thead>
+    <tbody>
+      <tr><td><b>Audit columns</b><br><code>created_at · created_by · updated_at · updated_by · version</code></td><td>Who created this row and who touched it last? Has it changed since I read it?</td><td><code>stamp_row</code> trigger on every entity table; values the app sends are ignored</td><td>row lifetime</td></tr>
+      <tr><td><b>Status history</b><br><code>*_status_history</code></td><td>What happened to this booking, step by step, by whom, why?</td><td><code>log_status_change</code> trigger; app role cannot write it</td><td>7 years</td></tr>
+      <tr><td><b>Change log</b><br><code>platform.change_log</code></td><td>Which column changed from what to what, in which request? Who deleted this address?</td><td><code>capture_change</code> trigger on 39 important tables; secrets redacted; only real changes recorded</td><td>2 years (7 for money)</td></tr>
+      <tr><td><b>Audit log</b><br><code>platform.audit_log</code></td><td>What did staff do and why, including denied attempts?</td><td>the API, explicitly, for every staff, finance and security action</td><td>7 years, nightly copy to write-once storage</td></tr>
+      <tr><td><b>Events</b><br><code>platform.outbox_events</code></td><td>What did the system announce, in what order?</td><td>same transaction as the change</td><td>7 days (then BigQuery)</td></tr>
+      <tr><td><b>Application logs &amp; traces</b></td><td>What did the code do, how long did it take, what failed?</td><td>OpenTelemetry → Grafana, Sentry, Cloud Logging; JSON logs with trace_id, request_id, user id; never phone, NIC, tokens</td><td>30 days hot, 1 year archive</td></tr>
+      <tr><td><b>Database audit</b></td><td>Who ran DDL or changed a role?</td><td>pgAudit on Cloud SQL (ddl, role)</td><td>1 year</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>The one rule for the API</h3>
+      <p>At the start of every transaction, one helper sets the request context. The triggers do the rest.</p>
+<pre class="sql">SELECT set_config('app.actor_user_id', $1, true),
+       set_config('app.actor_kind',    $2, true),  <span class="c">-- CUSTOMER | DRIVER | STAFF | SYSTEM</span>
+       set_config('app.request_id',    $3, true),
+       set_config('app.trace_id',      $4, true),
+       set_config('app.change_reason', $5, true);</pre>
+      <p class="why"><b>Why transaction-local:</b> it is safe with PgBouncer transaction pooling, and nothing leaks into the next request on the same connection.</p>
+    </div>
+    <div class="card">
+      <h3>"My booking disappeared": four queries</h3>
+<pre class="sql"><span class="c">-- 1. the booking, by the code on the SMS</span>
+SELECT * FROM trips.bookings WHERE booking_ref = 'BK-4M9X2QTA';
+<span class="c">-- 2. its timeline</span>
+SELECT * FROM trips.booking_status_history WHERE booking_id = $id;
+<span class="c">-- 3. every column change, with the request that made it</span>
+SELECT * FROM platform.change_log
+ WHERE table_name = 'trips.bookings' AND row_pk = $id::text;
+<span class="c">-- 4. paste trace_id into Grafana for the code path</span></pre>
+    </div>
+  </div>
+</section>
+
+<section id="performance">
+  <header><span class="num">8</span><h2>Performance and lean data loading</h2><p>Each screen gets a query budget. Every query in it is served by a named index, and nothing loads data the screen will not show.</p></header>
+  <div class="tbl"><table>
+    <thead><tr><th>Screen</th><th>Queries</th><th>Served by</th><th>Cache</th></tr></thead>
+    <tbody>
+      <tr><td>Home</td><td class="n">4, in parallel</td><td>profile PK · wallet via <code>accounts_owner_type_key</code> → balance PK · <code>feed_items_user_idx</code> (latest 10) · <code>notifications_unread_idx</code></td><td>wallet 30 s, invalidated by payment events</td></tr>
+      <tr><td>Find a Ride</td><td class="n">1</td><td><code>trips_search_idx</code> or GiST near-me (partial, bookable only) joined to <code>user_cards</code> by PK</td><td>30 s per route + date</td></tr>
+      <tr><td>Ride details</td><td class="n">1</td><td>trip PK + user card PK</td><td>none</td></tr>
+      <tr><td>Seat map</td><td class="n">2</td><td><code>trip_seats</code> PK range · <code>booking_seats_taken_key</code></td><td>none (must be live)</td></tr>
+      <tr><td>Your Active Postings</td><td class="n">1</td><td><code>trips_driver_idx</code></td><td>none</td></tr>
+      <tr><td>Incoming Ride Requests</td><td class="n">1</td><td><code>ride_request_offers_driver_inbox_idx</code> (pending only) + push over WebSocket</td><td>none</td></tr>
+      <tr><td>Ride tracking</td><td class="n">1 + socket</td><td>booking PK; positions stream from Redis, not the database</td><td>Redis</td></tr>
+      <tr><td>Profile</td><td class="n">≤ 5, in parallel</td><td>users PK · profile PK · driver profile PK · wallet · open settlement by <code>settlements_period_key</code></td><td>profile 5 min</td></tr>
+      <tr><td>Driver Earnings</td><td class="n">2</td><td>open settlement row (totals) · <code>earning_items_driver_idx</code> (20 per page)</td><td>none</td></tr>
+      <tr><td>Notifications · Chat</td><td class="n">1 each</td><td><code>notifications_user_idx</code> · <code>messages_conversation_idx</code>, cursor paging</td><td>none</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Index policy</h3>
+      <ul class="plain">
+        <li>An index exists only for a named query; the comment beside it in the SQL says which.</li>
+        <li>Hot lists use partial indexes (bookable trips, unread, pending, open), so they stay small as years of history pile up.</li>
+        <li>Column order: equality first, then range or sort, then <code>id</code> for stable cursor paging.</li>
+        <li>GiST for geography, GIN trigram for name search, BRIN for time-ordered logs (tiny, cheap purges).</li>
+        <li>Foreign-key columns are indexed only when something queries by them; small or write-only tables get none.</li>
+        <li>Production builds use <code>CREATE INDEX CONCURRENTLY</code>; unused indexes are reviewed each quarter from <code>pg_stat_user_indexes</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What the apps get</h3>
+      <ul class="plain">
+        <li>Lists return card fields only; detail endpoints return the rest. sqlc queries name columns, never <code>SELECT *</code>.</li>
+        <li>Cursor pagination (<code>WHERE (created_at, id) &lt; ($1, $2) LIMIT 20</code>), never OFFSET, so page 50 is as fast as page 1.</li>
+        <li><code>version</code> is the ETag: unchanged data answers 304 and costs the phone no data.</li>
+        <li>Route geometry is returned only on the map view, encoded as a polyline.</li>
+        <li>Counters are stored, not counted: seats left, ratings, weekly earnings, unread.</li>
+        <li>Heavy reports run on the read replica and BigQuery, never on the primary.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <header><span class="num">9</span><h2>Security and data protection</h2></header>
+  <div class="grid2">
+    <div class="card">
+      <h3>Data classification</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Class</th><th>Examples</th><th>Protection</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill warn">Restricted</span></td><td>phone, email, NIC, licence no., bank account, card token</td><td>column encryption (KMS), blind index, masked hint, never logged</td></tr>
+          <tr><td><span class="pill warn">Confidential</span></td><td>names, addresses, trip paths, chat, KYC scans</td><td>role-scoped access, signed URLs, retention limits</td></tr>
+          <tr><td><span class="pill ok">Internal</span></td><td>trips, bookings, ratings, earnings</td><td>queries always scoped to the signed-in user</td></tr>
+          <tr><td><span class="pill ok">Public</span></td><td>places, vehicle types, posted routes</td><td>cacheable, SEO pages</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>Database roles (least privilege)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Role</th><th>Can</th><th>Cannot</th></tr></thead>
+        <tbody>
+          <tr><td><code>msr_core_app</code></td><td>DML on its module schemas; insert audit</td><td>DDL, TRUNCATE, TEMP, write histories / change log, delete ref data; 5 s statement limit</td></tr>
+          <tr><td><code>msr_realtime_app</code></td><td>insert chat messages, update read receipts</td><td>anything outside chat</td></tr>
+          <tr><td><code>msr_notify_app</code></td><td>its own notify schema</td><td>any core table</td></tr>
+          <tr><td><code>msr_payments_app</code></td><td>insert ledger rows, manage payments</td><td>edit balances or journal, delete money records, edit webhooks</td></tr>
+          <tr><td><code>msr_reporting</code></td><td>read the replica</td><td>write; read plaintext PII (no KMS key)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Attack surface</h3><ul class="plain"><li>Parameterised queries only (sqlc), so no SQL injection.</li><li>Every query is scoped by the signed-in user: the guard against IDOR / BOLA, OWASP API #1.</li><li>Private IP, TLS required, IAM database auth, secrets in Secret Manager.</li></ul></div>
+    <div class="card"><h3>Abuse controls</h3><ul class="plain"><li>OTP: per-number and per-IP limits in Redis, device fingerprint, durable log for SMS-pumping review.</li><li>Refresh tokens rotate; reuse revokes the whole session.</li><li>Payout bank changes have a 48-hour cool-down; two approvers above Rs 100,000.</li></ul></div>
+    <div class="card"><h3>PDPA (Sri Lanka)</h3><ul class="plain"><li>Consent trail tied to the exact policy version.</li><li>Export / delete / correct requests tracked to a due date.</li><li>Deletion anonymises the account but keeps financial records; retention limits on location and chat; non-prod uses synthetic data only.</li></ul></div>
+  </div>
+</section>
+
+<section id="redis">
+  <header><span class="num">10</span><h2>Redis plan</h2><p>Redis holds speed, Postgres holds truth. If Redis is flushed, users re-enter an OTP and drivers re-appear on their next heartbeat; no booking or money is lost.</p></header>
+  <div class="tbl"><table>
+    <thead><tr><th>Key</th><th>Holds</th><th>TTL</th><th>Truth lives in</th></tr></thead>
+    <tbody>
+      <tr><td><code>otp:{phone_bidx}</code></td><td>hashed code, attempts</td><td class="n">5 min</td><td>Redis only (log in <code>otp_requests</code>)</td></tr>
+      <tr><td><code>rl:otp:phone:{bidx}</code> · <code>rl:otp:ip:{ip}</code></td><td>rate-limit counters</td><td class="n">1 h / 1 day</td><td>Redis only</td></tr>
+      <tr><td><code>deny:jti:{jti}</code></td><td>revoked access tokens</td><td class="n">15 min</td><td><code>identity.sessions</code></td></tr>
+      <tr><td><code>geo:drivers:{vehicle_type}</code></td><td>online driver positions (GEOADD)</td><td class="n">heartbeat 30 s</td><td><code>dispatch.driver_shifts</code></td></tr>
+      <tr><td><code>driver:{id}:state</code></td><td>online, current trip, last seen</td><td class="n">60 s</td><td>shifts + trips</td></tr>
+      <tr><td><code>hold:{booking_id}</code></td><td>seat-hold expiry trigger for the Asynq job</td><td class="n">10 min</td><td><code>bookings.hold_expires_at</code></td></tr>
+      <tr><td><code>cache:search:{hash}</code></td><td>search result ids</td><td class="n">30 s</td><td><code>trips.trips</code></td></tr>
+      <tr><td><code>cache:wallet:{user_id}</code></td><td>display balance</td><td class="n">30 s</td><td>ledger balance</td></tr>
+      <tr><td><code>cache:ref:*</code></td><td>vehicle types, places, flags</td><td class="n">10 min</td><td><code>ref.*</code>, <code>feature_flags</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="ops">
+  <header><span class="num">11</span><h2>Database policies</h2></header>
+  <div class="grid3">
+    <div class="card"><h3>Migrations</h3><ul class="plain"><li>Atlas, one folder per module, forward-only, linted in CI for destructive changes.</li><li>Expand → migrate → contract; never rename or drop in the same release as the code.</li><li><code>lock_timeout 3s</code>; indexes built concurrently.</li><li>Code owner review per module, two reviewers for payments.</li></ul></div>
+    <div class="card"><h3>Backup and recovery</h3><ul class="plain"><li>Cloud SQL HA + point-in-time recovery; backups copied to Singapore.</li><li>Target: at most 5 minutes of data lost, back within 1 hour.</li><li>Restore drill every quarter into staging; untested backups count as none.</li></ul></div>
+    <div class="card"><h3>Health</h3><ul class="plain"><li>13 + 9 integrity checks nightly; any row alerts.</li><li><code>pg_stat_statements</code>, Query Insights, slow log at 500 ms.</li><li>Alerts: outbox backlog, replica lag, connection saturation, default-partition rows, open reconciliation over 24 h.</li></ul></div>
+    <div class="card"><h3>Retention</h3><ul class="plain"><li>Money, bookings, audit: 7 years.</li><li>Change log: 2 years. Location, chat, inbox: 180 days.</li><li>OTP and delivery logs: 90 days. Monthly partitions are dropped, never mass-deleted.</li></ul></div>
+    <div class="card"><h3>Connections</h3><ul class="plain"><li>PgBouncer in transaction mode; request context is transaction-local, so pooling is safe.</li><li>Per-role limits: 5 s statements, 2 s locks, 10 s idle in transaction.</li></ul></div>
+    <div class="card"><h3>Environments</h3><ul class="plain"><li>dev and staging use synthetic seed data; production PII is never copied down.</li><li>Staging uses the PayHere sandbox and separate KMS keys.</li></ul></div>
+  </div>
+</section>
+
+<section id="verified">
+  <header><span class="num">12</span><h2>Verified on PostgreSQL 16</h2><p>The migrations in <code>backend/db</code> build both databases. A Go test runs these rules as the application roles, loads the dev seed, and requires every integrity check to return no rows. CI runs it on PostgreSQL 16 + PostGIS for every database change. On a local server without PostGIS, the rules marked CI were skipped and everything else passed.</p></header>
+  <div class="grid2">
+    <div class="card"><h3>Core (17 checks)</h3><ul class="plain" id="testsCore"></ul></div>
+    <div class="card"><h3>Payments (10 checks)</h3><ul class="plain" id="testsPay"></ul><p class="why"><b>Integrity checks:</b> 13 core + 9 payments, 0 violations after the tests and again after loading the dev seed.</p></div>
+  </div>
+</section>
+
+<section id="questions">
+  <header><span class="num">13</span><h2>Open questions for the team</h2><p>The design already has a default for each; your answers may change a table, not the architecture.</p></header>
+  <div class="qs">
+    <div><div><b>Fleet operators: Phase 1 or later?</b><span>Bus companies with many vehicles and hired drivers. Today: <code>business_name</code> on the driver profile and <code>vehicle_drivers</code> for hired drivers. A full <code>operators</code> entity can be added without breaking anything.</span></div></div>
+    <div><div><b>On-demand pricing</b><span>Customer offers a fare, driver quotes on accept, or a fixed fare table per vehicle type and distance? Columns exist for offer and quote; a fare table would be a new <code>ref</code> table.</span></div></div>
+    <div><div><b>"Bank transfer" in the payment sheet</b><span>We treat it like cash: paid off-platform, commission owed by the driver. If it should go through PayHere bank transfer instead, it becomes a CARD-like online method.</span></div></div>
+    <div><div><b>Cancellation and refund windows</b><span>How long before departure is a free cancellation? Who pays for driver cancellations? This drives refund amounts and the no-show counters.</span></div></div>
+    <div><div><b>Seat choice for cars and three-wheelers</b><span>Today seats are auto-assigned for vehicle types without a seat map. Confirm, or enable a front/back choice.</span></div></div>
+    <div><div><b>Row-level security as extra defence</b><span>Postgres RLS on customer-owned tables would block a missing <code>WHERE customer_user_id = …</code> even if the API had a bug. It costs some complexity in jobs and staff tools. Recommended in Phase 2.</span></div></div>
+    <div><div><b>Commission</b><span>Flat 15% for all, or per vehicle type and service? The rules table already supports both, with history.</span></div></div>
+    <div><div><b>"ID Verified" for customers</b><span>The prototype shows the badge on every profile. Today phones are verified for everyone and documents only for drivers. If customers must also verify their NIC, the driver document tables extend to customers with one migration.</span></div></div>
+    <div><div><b>Retention periods</b><span>Confirm 180 days for trip paths and chat and 7 years for financial records with your legal adviser.</span></div></div>
+  </div>
+</section>
+
+<section id="dictionary">
+  <header><span class="num">14</span><h2>Data dictionary</h2><p>Every table with its purpose, columns, keys, indexes and rules, generated from the SQL.</p></header>
+  <div class="dict-tools"><input type="search" id="dictFind" placeholder="Filter tables or columns…" aria-label="Filter tables or columns"><span class="why" id="dictCount"></span></div>
+  <div class="dict" id="dict"></div>
+  <div class="card">
+    <h3>Files in the repository</h3>
+    <ul class="plain">
+      <li><code>backend/db/core/migrations</code>, <code>backend/db/payments/migrations</code>: the schema, one file per module (source of truth)</li>
+      <li><code>backend/db/*/checks/integrity.sql</code>: nightly checks · <code>*/tests/rules.sql</code> + <code>db_test.go</code>: rule tests</li>
+      <li><code>backend/db/*/seeds/dev.sql</code>: prototype-like data for local and staging</li>
+      <li><code>backend/compose.yaml</code>: local PostgreSQL + PostGIS and Redis · <code>.github/workflows/database.yml</code>: CI</li>
+      <li><code>docs/database/README.md</code>: the rules every change must follow · <code>tools/build_erd.py</code>: regenerates this page</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<script type="application/json" id="model">__MODEL_JSON__</script>
+<script>
+(function () {
+  'use strict';
+  const M = JSON.parse(document.getElementById('model').textContent);
+  const T = {};
+  M.tables.forEach(t => { T[t.key] = t; });
+  const HUE = { ref: 215, identity: 255, profile: 295, fleet: 75, trips: 190, dispatch: 40, tracking: 215, reviews: 340, chat: 150, activity: 275, platform: 240, notify: 10, ledger: 155, payments: 170 };
+  const BLURB = {
+    ref: 'Reference data shared by all modules', identity: 'Accounts, roles, sessions, OTP, consent', profile: 'Names, driver & customer profiles, KYC, addresses',
+    fleet: 'Vehicles, seat layouts, vehicle documents', trips: 'Trips, seats, bookings, safety', dispatch: 'Ride requests, offers, online shifts',
+    tracking: 'Trip GPS history (partitioned)', reviews: 'Ratings', chat: 'Customer ↔ driver messages', activity: 'Home feed read model',
+    notify: 'Notification service', platform: 'Outbox, idempotency, audit, change log, flags', ledger: 'Accounts, balances, journal', payments: 'Charges, refunds, earnings, payouts'
+  };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const col = (t, n) => t && t.columns.find(c => c.name === n);
+  const label = t => t.schema + '.' + t.name;
+  const hueOf = key => HUE[(T[key] || { schema: key.replace(/^pay:/, '').split('.')[0] }).schema] || 240;
+  const sameCols = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  function isUnique(t, cols) {
+    if (sameCols(t.pk, cols)) return true;
+    if (t.uniques.some(u => sameCols(u.cols, cols))) return true;
+    if (cols.length === 1 && col(t, cols[0]) && col(t, cols[0]).uq) return true;
+    return t.indexes.some(i => i.unique && !i.where && sameCols(i.cols.split(',').map(s => s.trim()), cols));
+  }
+
+  /* ---------- header facts ---------- */
+  const nIdx = M.tables.reduce((a, t) => a + t.indexes.length, 0);
+  const nFk = M.tables.reduce((a, t) => a + t.fks.length, 0);
+  const nRef = M.tables.reduce((a, t) => a + t.lrefs.length, 0);
+  const schemas = new Set(M.tables.map(t => t.db + ':' + t.schema));
+  document.getElementById('facts').innerHTML = [
+    ['2', 'databases'], [schemas.size, 'schemas'], [M.tables.length, 'tables'], [nFk, 'foreign keys'], [nRef, 'cross-module refs'], [nIdx, 'indexes']
+  ].map(([n, l]) => `<span class="fact"><b>${n}</b> ${l}</span>`).join('') + '<span class="fact good"><b>27</b> rule tests run in CI</span>';
+
+  /* ---------- views ---------- */
+  const by = (schema, db) => M.tables.filter(t => t.schema === schema && (!db || t.db === db)).map(t => t.key);
+  const VIEWS = [
+    ['identity', 'Identity & access', by('identity')],
+    ['profile', 'Profile & KYC', by('profile')],
+    ['fleet', 'Fleet', by('fleet')],
+    ['trips', 'Trips & bookings', by('trips')],
+    ['dispatch', 'Dispatch & tracking', by('dispatch').concat(by('tracking'))],
+    ['reviews', 'Ratings · chat · Home feed', by('reviews').concat(by('chat'), by('activity'))],
+    ['notify', 'Notifications', by('notify')],
+    ['ledger', 'Ledger', by('ledger')],
+    ['payments', 'Payments & payouts', by('payments')],
+    ['platform', 'Platform kernel', by('platform', 'core')],
+    ['ref', 'Reference data', by('ref')]
+  ].map(([id, name, tables]) => ({ id, name, tables }));
+  const viewOf = key => VIEWS.find(v => v.tables.includes(key));
+
+  /* ---------- screens table ---------- */
+  const SCREENS = [
+    ['Sign in', 'Pick Client, enter +94 number, 4-digit OTP', 'Pick Driver / Owner, same OTP flow', ['identity.users', 'identity.otp_requests', 'identity.devices', 'identity.sessions', 'identity.refresh_tokens', 'identity.user_roles', 'identity.consent_records']],
+    ['Home', 'Greeting, location, role, wallet; service tiles; Recent Activity with Track; bell; chat', 'Same, with driver role label', ['profile.user_profiles', 'ledger.account_balances', 'activity.feed_items', 'notify.notifications', 'chat.conversation_participants', 'platform.feature_flags']],
+    ['Find a Ride', 'From / To / date / vehicle type; result cards with driver, rating, Verified, seats left, price', '—', ['trips.trips', 'trips.user_cards', 'ref.places', 'ref.vehicle_types']],
+    ['Ride details · seat map', 'Vehicle type, name, number, seats; pick a seat; Confirm Booking', 'View Seat Map of a posting: total / booked / balance', ['trips.trip_seats', 'trips.booking_seats', 'trips.bookings', 'fleet.seat_layouts']],
+    ['Request a ride now', 'Vehicle type, pickup, drop-off; waiting / accepted / no driver; cancel', 'Incoming Ride Requests with Accept / Reject while online', ['dispatch.ride_requests', 'dispatch.ride_request_offers', 'dispatch.driver_shifts']],
+    ['Post availability', '—', 'Vehicle, from, to, date & time, seats, price per seat; Active Postings (Active / Full)', ['trips.trips', 'fleet.vehicles', 'fleet.vehicle_drivers']],
+    ['Ride tracking', 'Steps, map, driver card, ETA, call, message, emergency share, Complete Trip & Pay, cancel', 'Trip status changes', ['trips.booking_status_history', 'tracking.location_samples', 'trips.trip_share_links', 'trips.sos_alerts', 'chat.messages']],
+    ['Payment', 'Wallet / cash / bank transfer; insufficient balance message', 'Paid to driver', ['payments.payment_intents', 'ledger.journal_entries', 'payments.saved_payment_methods']],
+    ['Profile', 'Name, masked phone & email, ID Verified, role switch, wallet, top-up, payment methods, saved addresses, notification preferences, terms, log out', 'Plus driver rating, online toggle, Driver Earnings', ['identity.users', 'profile.user_profiles', 'profile.driver_profiles', 'profile.saved_addresses', 'profile.emergency_contacts', 'notify.preferences', 'identity.legal_document_versions']],
+    ['Driver earnings', '—', 'Weekly net, gross, commission %, trips list, next payout, early payout', ['payments.settlements', 'payments.earning_items', 'payments.commission_rules', 'payments.payouts', 'payments.payout_accounts']],
+    ['KYC (driver onboarding)', '—', 'NIC, licence, vehicle registration, revenue licence, insurance', ['profile.driver_documents', 'profile.driver_document_files', 'fleet.vehicle_documents', 'fleet.vehicle_files', 'ref.document_types']]
+  ];
+  const chipFor = k => `<button type="button" class="chip mod" style="--h:${hueOf(k)}" data-go="${esc(k)}">${esc(k.replace(/^pay:/, ''))}</button>`;
+  document.querySelector('#screenTable tbody').innerHTML = SCREENS.map(([s, c, d, ts]) =>
+    `<tr><td><b>${esc(s)}</b></td><td>${esc(c)}</td><td>${esc(d)}</td><td>${ts.filter(k => T[k]).map(chipFor).join(' ')}</td></tr>`).join('');
+
+  /* ---------- data map ---------- */
+  const DBS = [['core', 'Core database', 'Cloud SQL · PostgreSQL 16 + PostGIS · Core API, Realtime, Notifications'], ['payments', 'Payments database', 'separate database and credentials · Payments & Wallet service only']];
+  document.getElementById('dbmap').innerHTML = DBS.map(([db, name, sub]) => {
+    const sch = [...new Set(M.tables.filter(t => t.db === db).map(t => t.schema))];
+    return `<div class="dbbox" style="${db === 'core' ? 'grid-column: 1 / -1' : ''}"><div class="hd"><h3>${name}</h3><span class="sub">${sub}</span></div><div class="schemas">` +
+      sch.map(s => {
+        const ts = M.tables.filter(t => t.db === db && t.schema === s);
+        return `<div class="schema" style="--h:${HUE[s] || 240}"><div class="nm">${s}<span>${ts.length}</span></div><p>${esc(db === 'payments' && s === 'platform' ? 'Outbox, dedupe, audit, change log' : BLURB[s] || '')}</p><div class="ts">` +
+          ts.map(t => `<button type="button" data-go="${esc(t.key)}">${esc(t.name)}</button>`).join('') + '</div></div>';
+      }).join('') + '</div></div>';
+  }).join('');
+
+  /* ---------- detail renderer (panel + dictionary) ---------- */
+  const incoming = {};
+  M.tables.forEach(t => {
+    t.fks.forEach(f => (incoming[f.target] = incoming[f.target] || []).push({ from: t.key, cols: f.cols, kind: 'FK' }));
+    t.lrefs.forEach(r => (incoming[r.target] = incoming[r.target] || []).push({ from: t.key, cols: [r.col], kind: 'ref' }));
+  });
+  function detail(t) {
+    const keys = c => [c.pk ? '<span class="k pk">PK</span>' : '', c.isfk ? '<span class="k">FK</span>' : '', c.uq && !c.pk ? '<span class="k">UQ</span>' : '', c.refs && c.refs.length && !c.audit ? '<span class="k">↗</span>' : '', c.enc ? '<span class="k">ENC</span>' : ''].join('');
+    const out = [];
+    out.push(`<div class="dt-head"><div class="dt-title">${esc(label(t))}</div><div class="dt-tags"><span class="tag">${t.db} DB</span>${t.tags.map(g => `<span class="tag t-${g}">${g}</span>`).join('')}</div><div class="dt-desc">${esc(t.comment)}</div></div>`);
+    out.push('<div><h4>Columns</h4><div class="tbl"><table><thead><tr><th>Column</th><th>Type</th><th></th><th>Note</th></tr></thead><tbody>' +
+      t.columns.map(c => `<tr><td class="cn">${esc(c.name)}</td><td class="ty">${esc(c.type)}${c.nn ? '' : '?'}</td><td>${keys(c)}</td><td class="nt">${esc(c.comment)}</td></tr>`).join('') + '</tbody></table></div></div>');
+    const outs = t.fks.map(f => `<div>${esc(f.cols.join(', '))} → <button type="button" data-go="${esc(f.target)}">${esc(f.target.replace(/^pay:/, ''))}</button> <span class="why">FK</span></div>`)
+      .concat(t.lrefs.map(r => `<div>${esc(r.col)} ⇢ <button type="button" data-go="${esc(r.target)}">${esc(r.target)}</button> <span class="why">id only</span></div>`));
+    const ins = (incoming[t.key] || []).map(r => `<div><button type="button" data-go="${esc(r.from)}">${esc(r.from.replace(/^pay:/, ''))}</button>.${esc(r.cols.join(', '))} <span class="why">${r.kind === 'FK' ? 'FK' : 'id only'}</span></div>`);
+    if (outs.length) out.push(`<div><h4>References</h4><div class="rel">${outs.join('')}</div></div>`);
+    if (ins.length) out.push(`<div><h4>Referenced by</h4><div class="rel">${ins.join('')}</div></div>`);
+    if (t.history_table) out.push(`<div><h4>Status history</h4><div class="rel"><div>every status change → <button type="button" data-go="${esc(t.history_table)}">${esc(t.history_table)}</button></div></div></div>`);
+    const uq = t.uniques.map(u => `<div><code>${esc(u.name || 'unique')}</code><span>UNIQUE (${esc(u.cols.join(', '))})</span></div>`);
+    const ix = t.indexes.map(i => `<div><code>${esc(i.name)}</code><span>${i.unique ? 'UNIQUE ' : ''}${i.method !== 'btree' ? esc(i.method.toUpperCase()) + ' ' : ''}(${esc(i.cols)})${i.where ? ' WHERE ' + esc(i.where) : ''}</span>${i.comment ? `<span>${esc(i.comment)}</span>` : ''}</div>`);
+    if (uq.length || ix.length) out.push(`<div><h4>Indexes &amp; unique keys</h4><div class="ix">${uq.concat(ix).join('')}</div></div>`);
+    if (t.checks.length) out.push(`<div><h4>Rules (CHECK / EXCLUDE)</h4><div class="ix">${t.checks.map(c => `<div><code>${esc(c.name)}</code><span>${esc(c.expr)}</span></div>`).join('')}</div></div>`);
+    return `<div class="dt">${out.join('')}</div>`;
+  }
+
+  /* ---------- ER diagram ---------- */
+  const svg = document.getElementById('svg');
+  const canvas = document.getElementById('canvas');
+  const panel = document.getElementById('panel');
+  const W = 300, HEAD = 30, ROW = 18, PADB = 6, GAPX = 130, SUBGAP = 70, GAPY = 26, HMAX = 1150;
+  const NS = 'http://www.w3.org/2000/svg';
+  let current = VIEWS[3], showAudit = false, selected = null, vb = { x: 0, y: 0, w: 1000, h: 600 }, bounds = vb, geo = null;
+
+  function rowsFor(t, stub) {
+    if (stub) return (t ? t.pk : ['id']).map(n => ({ c: col(t, n) || { name: n, type: 'uuid', nn: true, pk: true } }));
+    const rows = [];
+    let hidden = false;
+    t.columns.forEach(c => { if (c.audit && !showAudit) hidden = true; else rows.push({ c }); });
+    if (hidden) rows.push({ audit: true });
+    return rows;
+  }
+
+  function layout(view) {
+    const inView = new Set(view.tables), stubs = new Set(), edges = [];
+    view.tables.forEach(k => {
+      const t = T[k];
+      t.fks.forEach(f => {
+        const tt = T[f.target];
+        edges.push({ from: k, to: f.target, cols: f.cols, tcols: f.tcols || (tt ? tt.pk : ['id']), kind: 'fk', nn: f.cols.every(n => (col(t, n) || {}).nn), one: isUnique(t, f.cols) });
+        if (!inView.has(f.target)) stubs.add(f.target);
+      });
+      t.lrefs.forEach(r => {
+        if (r.target === k) return;
+        const tt = T[r.target];
+        edges.push({ from: k, to: r.target, cols: [r.col], tcols: tt ? tt.pk : ['id'], kind: 'ref', nn: !!(col(t, r.col) || {}).nn, one: isUnique(t, [r.col]) });
+        if (!inView.has(r.target)) stubs.add(r.target);
+      });
+    });
+    const keys = view.tables.concat([...stubs]);
+    const parents = k => edges.filter(e => e.from === k && e.to !== k).map(e => e.to);
+    const depth = {}, seen = new Set();
+    const dep = k => {
+      if (k in depth) return depth[k];
+      if (stubs.has(k) || seen.has(k)) return (depth[k] = 0);
+      seen.add(k);
+      const ps = parents(k);
+      depth[k] = ps.length ? 1 + Math.max(...ps.map(dep)) : 0;
+      return depth[k];
+    };
+    keys.forEach(dep);
+    const nodes = {};
+    keys.forEach(k => {
+      const stub = stubs.has(k);
+      const rows = rowsFor(T[k], stub);
+      nodes[k] = { key: k, stub, rows, h: HEAD + rows.length * ROW + PADB };
+    });
+    const indeg = k => edges.filter(e => e.to === k).length;
+    const center = k => nodes[k].y + nodes[k].h / 2;
+    const maxD = Math.max(0, ...keys.map(k => depth[k]));
+    let x = 20;
+    for (let d = 0; d <= maxD; d++) {
+      const colKeys = keys.filter(k => depth[k] === d);
+      if (!colKeys.length) continue;
+      if (d === 0) colKeys.sort((a, b) => (nodes[a].stub - nodes[b].stub) || (indeg(b) - indeg(a)));
+      else {
+        const bary = k => { const ps = parents(k).filter(p => nodes[p].y != null); return ps.length ? ps.reduce((s, p) => s + center(p), 0) / ps.length : 1e9; };
+        colKeys.sort((a, b) => bary(a) - bary(b));
+      }
+      let y = 20;
+      colKeys.forEach(k => {
+        const n = nodes[k];
+        if (y > 20 && y + n.h > HMAX) { x += W + SUBGAP; y = 20; }
+        n.x = x; n.y = y; y += n.h + GAPY;
+      });
+      x += W + GAPX;
+    }
+    // one vertical "bus" per parent, in the gutter to its right
+    const lanes = {};
+    const laneOf = k => { if (!(k in lanes)) { const gx = nodes[k].x; lanes[k] = Object.keys(lanes).filter(o => nodes[o].x === gx).length; } return lanes[k]; };
+    edges.forEach(e => { e.lane = laneOf(e.to); });
+    let maxX = 0, maxY = 0;
+    keys.forEach(k => { maxX = Math.max(maxX, nodes[k].x + W); maxY = Math.max(maxY, nodes[k].y + nodes[k].h); });
+    return { nodes, edges, bounds: { x: 0, y: 0, w: maxX + 40, h: maxY + 40 } };
+  }
+
+  function rowY(n, name) {
+    const i = n.rows.findIndex(r => r.c && r.c.name === name);
+    return n.y + (i < 0 ? HEAD / 2 : HEAD + i * ROW + ROW / 2);
+  }
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; };
+  const line = (g, x1, y1, x2, y2) => el('line', { x1, y1, x2, y2 }, g);
+
+  function drawEdge(layer, e, nodes) {
+    const a = nodes[e.from], b = nodes[e.to];
+    const g = el('g', { class: 'edge ' + e.kind, 'data-a': e.from, 'data-b': e.to }, layer);
+    const cy = rowY(a, e.cols[0]);
+    const py = rowY(b, e.tcols[0]);
+    if (e.from === e.to) {                                   // self reference: loop on the right
+      const x = a.x + W, lx = x + 22;
+      el('path', { d: `M${x},${cy} H${lx} V${py} H${x}` }, g);
+      line(g, x + 5, py - 6, x + 5, py + 6);
+      if (e.nn) line(g, x + 10, py - 6, x + 10, py + 6); else el('circle', { cx: x + 13, cy: py, r: 3.5 }, g);
+      line(g, x + 10, cy, x, cy - 6); line(g, x + 10, cy, x, cy + 6); el('circle', { cx: x + 15, cy, r: 3.5 }, g);
+      return;
+    }
+    const px = b.x + W, cx = a.x;
+    const bus = px + 16 + (e.lane % 9) * 7;
+    el('path', { d: `M${px},${py} H${bus} V${cy} H${cx}` }, g);
+    // parent end: exactly one (bar bar) or zero-or-one (ring bar)
+    line(g, px + 5, py - 6, px + 5, py + 6);
+    if (e.nn) line(g, px + 10, py - 6, px + 10, py + 6); else el('circle', { cx: px + 13, cy: py, r: 3.5 }, g);
+    // child end: zero-or-many (ring fork) or zero-or-one (ring bar)
+    if (e.one) line(g, cx - 5, cy - 6, cx - 5, cy + 6);
+    else { line(g, cx - 11, cy, cx, cy - 6); line(g, cx - 11, cy, cx, cy); line(g, cx - 11, cy, cx, cy + 6); }
+    el('circle', { cx: cx - 16, cy, r: 3.5 }, g);
+  }
+
+  function drawNode(layer, n) {
+    const t = T[n.key];
+    const schema = t ? t.schema : n.key.split('.')[0];
+    const name = t ? t.name : n.key.split('.')[1];
+    const g = el('g', { class: 'node' + (n.stub ? ' stub' : ''), 'data-key': n.key, transform: `translate(${n.x},${n.y})`, style: `--h:${hueOf(n.key)}`, tabindex: '0', role: 'button', 'aria-label': schema + '.' + name }, layer);
+    el('rect', { class: 'box', width: W, height: n.h, rx: 6 }, g);
+    el('path', { class: 'head', d: `M0.5,6 a5.5,5.5 0 0 1 5.5,-5.5 H${W - 6} a5.5,5.5 0 0 1 5.5,5.5 V${HEAD} H0.5 Z` }, g);
+    el('text', { class: 'tname', x: 12, y: 19.5 }, g).textContent = name;
+    el('text', { class: 'tschema', x: W - 10, y: 19.5, 'text-anchor': 'end' }, g).textContent = (n.stub ? '↗ ' : '') + schema + (t && t.db === 'payments' && schema === 'platform' ? ' · pay' : '');
+    n.rows.forEach((r, i) => {
+      const rg = el('g', { class: 'row', transform: `translate(0,${HEAD + i * ROW})` }, g);
+      el('rect', { class: 'rowbg', x: 1, y: 0, width: W - 2, height: ROW }, rg);
+      if (r.audit) { el('text', { class: 'aud', x: 12, y: 12.5 }, rg).textContent = '+ created / updated · at · by · version'; return; }
+      const c = r.c;
+      const badges = [];
+      if (c.pk) badges.push(['pk', 'PK']);
+      if (c.isfk) badges.push(['fk', 'FK']);
+      if (c.uq && !c.pk) badges.push(['uq', 'UQ']);
+      if (c.refs && c.refs.length && !c.audit && !c.isfk) badges.push(['rf', '↗']);
+      badges.slice(0, 2).forEach((b, j) => { el('text', { class: 'bdg ' + b[0], x: 8 + j * 15, y: 12.5 }, rg).textContent = b[1]; });
+      el('text', { class: 'cname' + (c.nn ? '' : ' null') + (c.pk ? ' pk' : ''), x: 40, y: 12.5 }, rg).textContent = c.name;
+      el('text', { class: 'ctype', x: W - 10, y: 12.5, 'text-anchor': 'end' }, rg).textContent = c.type + (c.nn ? '' : '?');
+      if (c.enc) {
+        const lk = el('g', { class: 'lock', transform: `translate(${W - 26 - c.type.length * 6.4},3)` }, rg);
+        el('rect', { x: 0, y: 5, width: 9, height: 6, rx: 1 }, lk); el('path', { d: 'M2,5V3.6a2.5,2.5 0 0 1 5,0V5' }, lk);
+      }
+      if (c.comment) el('title', {}, rg).textContent = c.name + ': ' + c.comment;
+    });
+  }
+
+  function render() {
+    geo = layout(current);
+    svg.innerHTML = '';
+    const edgesLayer = el('g', {}, svg), nodesLayer = el('g', {}, svg);
+    geo.edges.forEach(e => drawEdge(edgesLayer, e, geo.nodes));
+    Object.values(geo.nodes).forEach(n => drawNode(nodesLayer, n));
+    bounds = geo.bounds;
+    initialView();
+    document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === current.id)));
+    if (selected && geo.nodes[selected]) select(selected, false); else { selected = null; showEmpty(); }
+  }
+  function setVB() { svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+  function fit() {
+    const r = canvas.getBoundingClientRect(), ar = (r.width || 1000) / (r.height || 600);
+    let w = bounds.w, h = bounds.h;
+    if (w / h > ar) h = w / ar; else w = h * ar;
+    vb = { x: bounds.x - (w - bounds.w) / 2, y: bounds.y - (h - bounds.h) / 2, w, h };
+    setVB();
+  }
+  // Open at a readable scale from the top-left; "Fit" shows the whole module.
+  function initialView() {
+    const r = canvas.getBoundingClientRect(), s = 0.72;
+    const w = (r.width || 1000) / s, h = (r.height || 600) / s;
+    if (w >= bounds.w && h >= bounds.h) { fit(); return; }
+    vb = { x: bounds.x, y: bounds.y, w, h };
+    setVB();
+  }
+  function zoom(f, cx, cy) {
+    const nw = Math.min(Math.max(vb.w * f, 200), bounds.w * 4 + 2000);
+    const k = nw / vb.w;
+    const ox = cx == null ? vb.x + vb.w / 2 : cx, oy = cy == null ? vb.y + vb.h / 2 : cy;
+    vb = { x: ox - (ox - vb.x) * k, y: oy - (oy - vb.y) * k, w: vb.w * k, h: vb.h * k };
+    setVB();
+  }
+  function centerOn(key) {
+    const n = geo && geo.nodes[key];
+    if (!n) return;
+    const w = Math.min(vb.w, Math.max(900, n.h * 1.8 * (vb.w / vb.h)));
+    const h = w * (vb.h / vb.w);
+    vb = { x: n.x + W / 2 - w / 2, y: n.y + Math.min(n.h, h * 0.8) / 2 - h / 2, w, h };
+    setVB();
+  }
+  function showEmpty() {
+    panel.innerHTML = `<div class="empty"><b style="color:var(--ink)">${esc(current.name)}</b><span>${current.tables.length} tables in this module. Select a table to see its columns, keys, indexes and rules here.</span><div class="ts" style="display:flex;flex-wrap:wrap;gap:4px">${current.tables.map(chipFor).join('')}</div></div>`;
+    svg.classList.remove('focus');
+  }
+  function select(key, scroll) {
+    selected = key;
+    svg.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', n.dataset.key === key));
+    svg.classList.add('focus');
+    const linked = new Set([key]);
+    svg.querySelectorAll('.edge').forEach(e => {
+      const hl = e.dataset.a === key || e.dataset.b === key;
+      e.classList.toggle('hl', hl);
+      if (hl) { linked.add(e.dataset.a); linked.add(e.dataset.b); }
+    });
+    svg.querySelectorAll('.node').forEach(n => n.classList.toggle('hl', linked.has(n.dataset.key)));
+    const t = T[key];
+    panel.innerHTML = t ? detail(t) : `<div class="empty">${esc(key)} lives in another module.</div>`;
+    panel.scrollTop = 0;
+    if (scroll) centerOn(key);
+  }
+  function goTo(key) {
+    if (!T[key]) return;
+    const v = viewOf(key);
+    if (!v) {
+      const d = document.querySelector(`#dict details[data-key="${CSS.escape(key)}"]`);
+      if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      return;
+    }
+    if (v !== current) { current = v; selected = key; render(); }
+    select(key, true);
+    document.getElementById('erd').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.getElementById('views').innerHTML = VIEWS.map(v => `<button type="button" data-view="${v.id}" style="--h:${HUE[v.id] || HUE[T[v.tables[0]].schema]}"><i></i>${esc(v.name)}</button>`).join('');
+  document.getElementById('views').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    current = VIEWS.find(v => v.id === b.dataset.view); selected = null; render();
+  });
+  document.getElementById('tableList').innerHTML = M.tables.map(t => `<option value="${esc(t.key)}">`).join('');
+  document.getElementById('find').addEventListener('change', e => {
+    const q = e.target.value.trim(); const k = T[q] ? q : (M.tables.find(t => t.key.includes(q) || t.name === q) || {}).key;
+    if (k) goTo(k);
+  });
+  document.getElementById('showAudit').addEventListener('change', e => { showAudit = e.target.checked; render(); });
+  document.getElementById('zoomIn').addEventListener('click', () => zoom(0.8));
+  document.getElementById('zoomOut').addEventListener('click', () => zoom(1.25));
+  document.getElementById('zoomFit').addEventListener('click', fit);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); goTo(b.dataset.go); } });
+
+  // pan, click and zoom on the canvas
+  let drag = null;
+  svg.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; canvas.classList.add('dragging'); }
+    if (!drag.moved) return;
+    const s = vb.w / svg.clientWidth;
+    vb.x = drag.vx - dx * s; vb.y = drag.vy - dy * s; setVB();
+  });
+  svg.addEventListener('pointerup', e => {
+    if (drag && !drag.moved) {
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const n = hit && hit.closest('.node');
+      if (n) select(n.dataset.key, false); else if (selected) { selected = null; svg.querySelectorAll('.node').forEach(x => x.classList.remove('sel')); showEmpty(); }
+    }
+    drag = null; canvas.classList.remove('dragging');
+  });
+  svg.addEventListener('keydown', e => { const n = e.target.closest && e.target.closest('.node'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(n.dataset.key, false); } });
+  svg.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const cx = vb.x + (e.clientX - r.left) / r.width * vb.w, cy = vb.y + (e.clientY - r.top) / r.height * vb.h;
+    zoom(e.deltaY > 0 ? 1.12 : 0.89, cx, cy);
+  }, { passive: false });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(fit, 150); });
+
+  /* ---------- dictionary ---------- */
+  const order = ['ref', 'identity', 'profile', 'fleet', 'trips', 'dispatch', 'tracking', 'reviews', 'chat', 'activity', 'notify', 'platform', 'ledger', 'payments'];
+  const sorted = M.tables.slice().sort((a, b) => (a.db > b.db) - (a.db < b.db) || order.indexOf(a.schema) - order.indexOf(b.schema) || a.name.localeCompare(b.name));
+  const dict = document.getElementById('dict');
+  dict.innerHTML = sorted.map(t => `<details data-key="${esc(t.key)}" data-text="${esc((t.key + ' ' + t.comment + ' ' + t.columns.map(c => c.name).join(' ')).toLowerCase())}"><summary><span class="chip mod" style="--h:${hueOf(t.key)}">${esc(t.db === 'payments' ? 'pay · ' + t.schema : t.schema)}</span><span class="sn">${esc(t.name)}</span><span class="sd">${esc(t.comment)}</span></summary></details>`).join('');
+  dict.addEventListener('toggle', e => { const d = e.target; if (d.open && !d.dataset.done) { d.insertAdjacentHTML('beforeend', detail(T[d.dataset.key])); d.dataset.done = '1'; } }, true);
+  const dictCount = document.getElementById('dictCount');
+  const filterDict = q => { let n = 0; dict.querySelectorAll('details').forEach(d => { const on = !q || d.dataset.text.includes(q); d.hidden = !on; if (on) n++; }); dictCount.textContent = `${n} of ${M.tables.length} tables`; };
+  document.getElementById('dictFind').addEventListener('input', e => filterDict(e.target.value.trim().toLowerCase()));
+  filterDict('');
+
+  /* ---------- verification results ---------- */
+  const CORE_T = ['Seat hold lowers seats left, stamps created_by and version, writes history with actor and trace', 'Same seat cannot be held twice', 'A booking cannot take a seat on another trip', 'Wrong fare (2 seats charged as 1) is rejected', 'Confirm: version 1→2, forged created_by ignored, change log has only real diffs', 'Release returns the seat, another customer can take it', 'App role cannot forge history or change log, delete audit, TRUNCATE, delete ref data, run DDL or partition maintenance', 'Change log redacts ciphertext and blind index, keeps masked hint', 'Second active ride request for the same customer is blocked', 'Second driver accepting the same request is blocked', 'Second open shift for the same driver is blocked', 'Non-participant cannot post in a chat; resends are deduplicated', 'Tracking steps Confirmed → On the way → Arrived → Onboard are recorded with history', 'CI: a driver cannot post a trip that overlaps one already scheduled', 'CI: "leaving near me" PostGIS search returns only the nearby trip', 'History cannot be edited even by the table owner', 'App role timeouts are in place'];
+  const PAY_T = ['Balance row created with every new account', 'Top-up 1,000 then charge 850 → wallet 150.00, escrow 850.00', 'Spending 200 from a 150 wallet is refused', 'Manual adjustment without a named person and memo is refused', 'Debits ≠ credits is refused at commit', 'Completion: driver gets 722.50 after 15%; double escrow release and duplicate posting refused', 'App role cannot edit balances, the journal, webhooks, or delete money records', 'A second live charge for the same booking is refused; payment timeline written', 'Same person as both payout approvers is refused; card token redacted', 'CI: two commission rates for the same service and period are refused'];
+  const li = s => s.startsWith('CI: ')
+    ? `<li><span class="pill warn">CI</span> ${esc(s.slice(4))}</li>`
+    : `<li><span class="pill ok">pass</span> ${esc(s)}</li>`;
+  document.getElementById('testsCore').innerHTML = CORE_T.map(li).join('');
+  document.getElementById('testsPay').innerHTML = PAY_T.map(li).join('');
+
+  render();
+})();
+</script>

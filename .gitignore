@@ -1,0 +1,32 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Secrets and local environment (never commit credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+service-account*.json
+
+# Go
+backend/bin/
+*.test
+*.out
+coverage.*
+
+# Node / Expo / Next.js (apps, later)
+node_modules/
+.next/
+.expo/
+dist/
+build/
+
+# Local tooling
+*.log
+.tmp/

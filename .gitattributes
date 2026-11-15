@@ -1,0 +1,17 @@
+# Normalise text files to LF in the repository and in working copies.
+# Migration checksums (atlas.sum) are computed over file bytes, so SQL must
+# have the same line endings on every machine, Windows included.
+* text=auto eol=lf
+
+*.sql  text eol=lf
+*.go   text eol=lf
+*.hcl  text eol=lf
+*.sum  text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
+*.md   text eol=lf
+
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.woff2 binary
