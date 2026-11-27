@@ -124,7 +124,7 @@ CREATE TABLE platform.client_releases (
     updated_by           uuid,
     version              integer     NOT NULL DEFAULT 1,
     PRIMARY KEY (app, platform),
-    CONSTRAINT client_releases_app_chk CHECK (app IN ('CUSTOMER_APP', 'DRIVER_APP')),
+    CONSTRAINT client_releases_app_chk CHECK (app IN ('MOBILE_APP')),   -- one app for customers and drivers
     CONSTRAINT client_releases_platform_chk CHECK (platform IN ('IOS', 'ANDROID'))
 );
 COMMENT ON TABLE platform.client_releases IS 'Minimum app version per store build, checked at start-up. Lets us retire a buggy native build.';

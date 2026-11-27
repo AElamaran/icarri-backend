@@ -37,7 +37,7 @@ CREATE TABLE notify.push_endpoints (
     updated_at           timestamptz NOT NULL DEFAULT now(),
     updated_by           uuid,
     version              integer     NOT NULL DEFAULT 1,
-    CONSTRAINT push_endpoints_app_chk CHECK (app IN ('CUSTOMER_APP', 'DRIVER_APP'))
+    CONSTRAINT push_endpoints_app_chk CHECK (app IN ('MOBILE_APP'))
 );
 COMMENT ON TABLE notify.push_endpoints IS 'FCM tokens per device. Deactivated automatically when FCM reports the token invalid.';
 CREATE INDEX push_endpoints_user_idx ON notify.push_endpoints (user_id) WHERE is_active;      -- fan-out to a user's devices

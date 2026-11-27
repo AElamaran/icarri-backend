@@ -120,7 +120,7 @@ CREATE TABLE identity.devices (
     updated_at           timestamptz NOT NULL DEFAULT now(),
     updated_by           uuid,
     version              integer     NOT NULL DEFAULT 1,
-    CONSTRAINT devices_app_chk CHECK (app IN ('CUSTOMER_APP', 'DRIVER_APP', 'CUSTOMER_WEB', 'ADMIN_WEB')),
+    CONSTRAINT devices_app_chk CHECK (app IN ('MOBILE_APP', 'CUSTOMER_WEB', 'ADMIN_WEB')),   -- one mobile app; screens follow the user's role
     CONSTRAINT devices_platform_chk CHECK (platform IN ('IOS', 'ANDROID', 'WEB')),
     CONSTRAINT devices_fingerprint_key UNIQUE (user_id, app, fingerprint_hash)
 );
@@ -142,7 +142,7 @@ CREATE TABLE identity.sessions (
     updated_at           timestamptz NOT NULL DEFAULT now(),
     updated_by           uuid,
     version              integer     NOT NULL DEFAULT 1,
-    CONSTRAINT sessions_app_chk CHECK (app IN ('CUSTOMER_APP', 'DRIVER_APP', 'CUSTOMER_WEB', 'ADMIN_WEB')),
+    CONSTRAINT sessions_app_chk CHECK (app IN ('MOBILE_APP', 'CUSTOMER_WEB', 'ADMIN_WEB')),
     CONSTRAINT sessions_revoke_reason_chk CHECK (revoke_reason IN ('LOGOUT', 'TOKEN_REUSE', 'ADMIN', 'USER_SUSPENDED', 'PHONE_CHANGED', 'EXPIRED')),
     CONSTRAINT sessions_revoke_chk CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL))
 );

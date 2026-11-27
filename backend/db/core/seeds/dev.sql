@@ -57,13 +57,13 @@ INSERT INTO identity.legal_document_versions (id, doc_type, version, effective_a
  ('12000000-0000-4000-8000-000000000001', 'TERMS',   '2026-11', '2026-11-01 00:00:00+00', '/legal/terms/2026-11',   sha256(convert_to('terms 2026-11', 'UTF8'))),
  ('12000000-0000-4000-8000-000000000002', 'PRIVACY', '2026-11', '2026-11-01 00:00:00+00', '/legal/privacy/2026-11', sha256(convert_to('privacy 2026-11', 'UTF8')));
 INSERT INTO identity.consent_records (user_id, consent_type, document_version_id, granted, source_app)
-SELECT p.id, d.doc_type, d.id, true, CASE WHEN p.is_driver THEN 'DRIVER_APP' ELSE 'CUSTOMER_APP' END
+SELECT p.id, d.doc_type, d.id, true, 'MOBILE_APP'
   FROM dev_people p CROSS JOIN identity.legal_document_versions d
  WHERE NOT p.is_staff;
 
 INSERT INTO identity.devices (id, user_id, app, platform, fingerprint_hash, model, os_version, app_version) VALUES
- ('13000000-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', 'CUSTOMER_APP', 'ANDROID', sha256(convert_to('ishan-pixel', 'UTF8')), 'Pixel 8', 'Android 15', '1.0.0'),
- ('13000000-0000-4000-8000-000000000002', '11111111-0000-4000-8000-000000000002', 'DRIVER_APP',   'ANDROID', sha256(convert_to('nimal-galaxy', 'UTF8')), 'Galaxy A55', 'Android 15', '1.0.0');
+ ('13000000-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', 'MOBILE_APP', 'ANDROID', sha256(convert_to('ishan-pixel', 'UTF8')), 'Pixel 8', 'Android 15', '1.0.0'),
+ ('13000000-0000-4000-8000-000000000002', '11111111-0000-4000-8000-000000000002', 'MOBILE_APP', 'ANDROID', sha256(convert_to('nimal-galaxy', 'UTF8')), 'Galaxy A55', 'Android 15', '1.0.0');
 
 INSERT INTO profile.user_profiles (user_id, full_name, preferred_name)
 SELECT id, full_name, preferred_name FROM dev_people;
@@ -263,8 +263,8 @@ INSERT INTO notify.deliveries (notification_id, channel, provider, destination_h
  ('39000000-0000-4000-8000-000000000001', 'SMS',   'SMS_PRIMARY', '+94 77 ••• 4567', 'DELIVERED', 'dev-sms-1', now() - interval '10 minutes', now() - interval '9 minutes'),
  ('39000000-0000-4000-8000-000000000002', 'EMAIL', 'SES',         'ish•••@mail.com', 'DELIVERED', 'dev-ses-1', now() - interval '1 day 1 hour', now() - interval '1 day 1 hour');
 INSERT INTO notify.push_endpoints (user_id, device_id, app, fcm_token) VALUES
- ('11111111-0000-4000-8000-000000000001', '13000000-0000-4000-8000-000000000001', 'CUSTOMER_APP', 'dev-fcm-token-ishan'),
- ('11111111-0000-4000-8000-000000000002', '13000000-0000-4000-8000-000000000002', 'DRIVER_APP',   'dev-fcm-token-nimal');
+ ('11111111-0000-4000-8000-000000000001', '13000000-0000-4000-8000-000000000001', 'MOBILE_APP', 'dev-fcm-token-ishan'),
+ ('11111111-0000-4000-8000-000000000002', '13000000-0000-4000-8000-000000000002', 'MOBILE_APP', 'dev-fcm-token-nimal');
 INSERT INTO notify.preferences (user_id, category, channel, is_enabled) VALUES
  ('11111111-0000-4000-8000-000000000001', 'PROMOTIONS', 'SMS', false);
 
@@ -273,7 +273,6 @@ INSERT INTO platform.feature_flags (key, description, is_enabled, rollout) VALUE
  ('rides.on_demand_requests', '"Request a ride now" on the Rides tab', true, '{"places":["colombo"]}'),
  ('rides.seat_map', 'Seat selection for vans and buses', true, '{}');
 INSERT INTO platform.client_releases (app, platform, min_supported_version, latest_version) VALUES
- ('CUSTOMER_APP', 'ANDROID', '1.0.0', '1.0.0'), ('CUSTOMER_APP', 'IOS', '1.0.0', '1.0.0'),
- ('DRIVER_APP', 'ANDROID', '1.0.0', '1.0.0'),   ('DRIVER_APP', 'IOS', '1.0.0', '1.0.0');
+ ('MOBILE_APP', 'ANDROID', '1.0.0', '1.0.0'), ('MOBILE_APP', 'IOS', '1.0.0', '1.0.0');
 
 COMMIT;

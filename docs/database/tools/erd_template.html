@@ -238,7 +238,7 @@ pre.sql .c { color: var(--ink-3); }
   <header class="top">
     <div class="eyebrow">Multi Service Ride · database design for review</div>
     <h1>Icarri Phase 1 Data Model</h1>
-    <p class="lede">A normalised PostgreSQL design for the Home, Drive and Profile screens of the customer and driver apps. It is built to the agreed architecture: modular monolith, isolated payments, Redis, Sri Lanka first, ready to grow 50×.</p>
+    <p class="lede">A normalised PostgreSQL design for the Home, Drive and Profile screens of the mobile app (customer and driver modes) and the customer web app. It is built to the agreed architecture: modular monolith, isolated payments, Redis, Sri Lanka first, ready to grow 50×.</p>
     <div class="facts" id="facts"></div>
   </header>
 </div>
@@ -266,7 +266,7 @@ pre.sql .c { color: var(--ink-3); }
 
 <section id="understanding">
   <header><span class="num">1</span><h2>What we understood</h2></header>
-  <p>Multi Service Ride is one marketplace with four services: seat booking, parcel sharing, a ticket and voucher marketplace, and offers with loyalty. A wallet and driver payouts sit underneath all four. Customers and drivers use separate mobile apps on one backend. The first release covers three tabs, for both roles.</p>
+  <p>Multi Service Ride is one marketplace with four services: seat booking, parcel sharing, a ticket and voucher marketplace, and offers with loyalty. A wallet and driver payouts sit underneath all four. Customers and drivers use one mobile app whose screens change with the user's role; the backend keeps separate customer and driver endpoints. The first release covers three tabs, for both roles.</p>
   <div class="grid3">
     <div class="card">
       <h3>Home</h3>
