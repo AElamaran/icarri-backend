@@ -1,0 +1,24 @@
+name: Feature request
+description: New behaviour; becomes a spec in docs/specs before any code
+labels: [feature]
+body:
+  - type: textarea
+    id: who
+    attributes:
+      label: Who needs it, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should happen?
+      description: Screens and steps. Name the prototype screen if there is one.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Customer, Driver, Admin, Shared]
+    validations:
+      required: true

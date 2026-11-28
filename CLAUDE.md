@@ -1,0 +1,87 @@
+# CLAUDE.md — icarri-backend
+
+Backend for Icarri Multi Service Ride (Sri Lanka): seat booking, parcels, tickets, offers, wallet.
+Phase 1 builds Home, Drive and Profile for customers and drivers, plus the admin portal's API.
+The apps live in two other repositories: **icarri-web** (user web app + admin portal) and
+**icarri-mobile**. They are built from `contracts/`, so this repository is their source of truth.
+
+## Architecture rules (do not break these without a new ADR in docs/adr)
+
+1. **Modular monolith plus services** ([ADR 0001](docs/adr/0001-modular-monolith-and-services.md)).
+   The Core API is one Go program made of modules in `internal/<module>`. Payments & Wallet,
+   Notifications and Realtime & Tracking are separate programs. `internal/archtest` enforces the
+   import rules; if it fails, fix the design, never the test.
+2. **A module owns its tables.** Only the module's own `internal/store` package queries its schema.
+   There are no foreign keys across modules; cross-module ids are marked `-- ref:` in the SQL.
+3. **Money lives only in the payments database** ([ADR 0002](docs/adr/0002-postgresql-and-separate-payments-database.md)).
+   The Core API asks Payments over connect-go and never stores balances. Amounts are `bigint` cents
+   plus a currency code; floats never carry money, not in SQL, Go, JSON or TypeScript.
+4. **Apps are role-based; endpoints are separated by role** ([ADR 0003](docs/adr/0003-role-based-apps-and-endpoint-groups.md)).
+   The mobile app and the user web app both show customer or driver screens by the user's role and
+   call the same endpoints: `/v1/customer/*`, `/v1/driver/*`, plus the shared `/v1/auth/*` and `/v1/me`.
+   The admin portal is a separate app that calls `/v1/admin/*` with a separate staff sign-in. The
+   server checks role (and an approved driver profile for `/v1/driver/*`) on every request; it takes
+   the caller's id from the session, never from the request.
+5. **Contract first.** Change `contracts/openapi` (apps) or `contracts/proto` (services) before the
+   handler, then regenerate. A breaking change needs a new version and a note to the app owners.
+6. **Every money or booking write is idempotent** (`Idempotency-Key` header / `idempotency_key` field).
+   Events go out through the transactional outbox; consumers de-duplicate with `platform.processed_events`.
+7. **The database enforces invariants** (seat double-booking, overdraft, ledger balance, status
+   transitions), each with a test in `db/*/tests/rules.sql`.
+8. **The database schema is frozen for Phase 1** unless the team agrees a change. Prefer solving in code.
+
+## Security rules
+
+- Never read, print or commit secrets: `.env`, keys, service-account files, tokens.
+- Personal data (phone, NIC, email, bank details) is stored only as `*_enc` / `*_bidx` / `*_hint`.
+  Never log it, and never put it in URLs, events or error messages.
+- Each transaction that writes sets the request context first (see `internal/platform/doc.go`), so
+  audit columns and the change log are filled in.
+- **OTP is bypassed for now** ([ADR 0005](docs/adr/0005-otp-bypass-until-sms-provider.md)): with
+  `AUTH_OTP_MODE=bypass` a fixed code signs in any phone number. The server must refuse to start with
+  bypass on when `APP_ENV=production`; keep the test that proves it.
+- App database roles never run DDL. Use parameterised SQL (sqlc) only.
+- New dependencies need a reason in the pull request. Pin exact versions.
+
+## Conventions
+
+- **Go:** `gofmt`, `go vet`, errors wrapped with `%w`, `context.Context` first, no global state, no
+  `panic` in request paths, table-driven tests next to the code.
+- **SQL:** follow [docs/database/README.md](docs/database/README.md) and the `db-migration` skill.
+- **HTTP:** follow the `api-endpoint` skill: RFC 9457 problem details, keyset pagination, RFC 3339 UTC times.
+- **Commits:** Conventional Commits, such as `feat(trips): hold seats for 10 minutes`. Scopes are
+  module names, `db`, `contracts`, `platform`, `ci` or `docs`.
+
+## Reading guide (saves tokens)
+
+- Start from the spec (`docs/specs/`), the contract (`contracts/`) and the module's `doc.go`, not the code base.
+- Never read whole: `docs/product/prototype.html` (1.2 MB, search it), `docs/database/erd.html`,
+  generated code (`*.gen.go`, `internal/*/internal/store/*.sql.go`), `go.sum`.
+- Skills hold the procedures: `spec-feature`, `contract-change`, `api-endpoint`, `db-migration`,
+  `debug-issue`, `review-checklist`. More in [docs/engineering/working-with-claude-code.md](docs/engineering/working-with-claude-code.md).
+
+## Commands
+
+```bash
+go vet ./... && go test ./...      # unit + architecture tests
+gofmt -l .                         # must print nothing
+docker compose up -d               # local PostgreSQL + PostGIS and Redis
+python docs/database/tools/build_erd.py   # after any schema change
+```
+
+Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
+
+## Workflow
+
+- Branch from `main` (`feat/…`, `fix/…`, `chore/…`, `docs/…`), open a pull request using the template,
+  and review it with the `review-checklist` skill. CI must be green.
+- Record a decision that changes the architecture plan as an ADR in `docs/adr/`.
+- Keep this file short; detail belongs in the linked docs, `doc.go` files and skills.
+
+## Where we are (update when a step lands)
+
+- Done: databases with rule tests, seeds and integrity checks; module layout with import rules;
+  Phase 1 specs (`docs/specs`); the OpenAPI contract (`contracts/`) with a mock server and the app
+  developers' handover guide (`contracts/HANDOVER.md`).
+- Next: Core API foundation (server, guards, generated types from the contract, local run), sign-in
+  with OTP bypass, Payments service, then driver, customer and admin endpoints.

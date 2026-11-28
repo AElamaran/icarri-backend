@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "golang.go",
+    "anthropic.claude-code",
+    "redhat.vscode-yaml",
+    "editorconfig.editorconfig"
+  ]
+}

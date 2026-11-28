@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Core API",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/core-api",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Payments service",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/payments",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Current test",
+      "type": "go",
+      "request": "launch",
+      "mode": "test",
+      "program": "${fileDirname}",
+      "envFile": "${workspaceFolder}/.env"
+    }
+  ]
+}

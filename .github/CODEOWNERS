@@ -1,0 +1,9 @@
+# Who must review changes to each area. Replace the placeholders with real GitHub users or teams
+# once the repository is on GitHub, then require code-owner review in the branch protection rules.
+#
+# *                       @icarri/backend
+# /db/                    @icarri/backend @icarri/db-owners
+# /internal/payments/     @icarri/backend @icarri/payments-owners
+# /contracts/             @icarri/backend @icarri/web @icarri/mobile
+# /.github/               @icarri/backend-leads
+# /.claude/               @icarri/backend-leads

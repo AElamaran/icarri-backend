@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.go)",
+            "command": "gofmt -w .",
+            "timeout": 30,
+            "statusMessage": "Formatting Go code"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(go build *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(go list *)",
+      "Bash(go generate *)",
+      "Bash(go run ./cmd/*)",
+      "Bash(go mod tidy)",
+      "Bash(gofmt *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch)",
+      "Bash(git branch --show-current)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose ps *)",
+      "Bash(docker compose logs *)",
+      "Bash(atlas migrate hash *)",
+      "Bash(atlas migrate lint *)",
+      "Bash(atlas migrate validate *)",
+      "Bash(atlas migrate new *)",
+      "Bash(python docs/database/tools/build_erd.py)",
+      "PowerShell(go build *)",
+      "PowerShell(go test *)",
+      "PowerShell(go vet *)",
+      "PowerShell(go list *)",
+      "PowerShell(go generate *)",
+      "PowerShell(go run ./cmd/*)",
+      "PowerShell(go mod tidy)",
+      "PowerShell(gofmt *)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)",
+      "PowerShell(git show *)",
+      "PowerShell(git branch)",
+      "PowerShell(git branch --show-current)",
+      "PowerShell(docker compose up *)",
+      "PowerShell(docker compose ps *)",
+      "PowerShell(docker compose logs *)",
+      "PowerShell(atlas migrate hash *)",
+      "PowerShell(atlas migrate lint *)",
+      "PowerShell(atlas migrate validate *)",
+      "PowerShell(atlas migrate new *)",
+      "PowerShell(python docs/database/tools/build_erd.py)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(atlas migrate apply *)",
+      "Bash(atlas schema apply *)",
+      "Bash(psql *)",
+      "Bash(docker compose down *)",
+      "Bash(terraform apply *)",
+      "Bash(terraform destroy *)",
+      "Bash(gcloud *)",
+      "PowerShell(git push *)",
+      "PowerShell(atlas migrate apply *)",
+      "PowerShell(atlas schema apply *)",
+      "PowerShell(psql *)",
+      "PowerShell(docker compose down *)",
+      "PowerShell(terraform apply *)",
+      "PowerShell(terraform destroy *)",
+      "PowerShell(gcloud *)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.staging)",
+      "Read(**/.env.production)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/service-account*.json)",
+      "Edit(**/.env)",
+      "Edit(**/*.pem)",
+      "Edit(**/*.key)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)"
+    ]
+  }
+}
