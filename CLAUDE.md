@@ -83,5 +83,7 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: databases with rule tests, seeds and integrity checks; module layout with import rules;
   Phase 1 specs (`docs/specs`); the OpenAPI contract (`contracts/`) with a mock server and the app
   developers' handover guide (`contracts/HANDOVER.md`).
-- Next: Core API foundation (server, guards, generated types from the contract, local run), sign-in
-  with OTP bypass, Payments service, then driver, customer and admin endpoints.
+- Done: Core API foundation in `internal/platform` (config, logx, problem, reqctx, authn, pii, db,
+  httpx with contract validation, idempotency) and `cmd/core-api` with the role-based route groups.
+  Modules implement `Register(g Groups)`; `cmd/core-api/server_test.go` lists what is left.
+- Next: identity (sign-in with OTP bypass, sessions), then profile, Payments service, trips, admin.

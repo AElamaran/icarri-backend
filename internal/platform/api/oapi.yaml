@@ -1,0 +1,8 @@
+# oapi-codegen settings: models only. Routing and request validation are done by the Core API
+# itself (internal/platform/httpx) against the same contract.
+package: api
+generate:
+  models: true
+output: types.gen.go
+output-options:
+  skip-prune: true

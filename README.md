@@ -20,7 +20,8 @@ built from, and the design documents.
 | Module layout and import rules | Done ([internal/](internal)) |
 | Feature specs for Phase 1 | Done ([docs/specs/](docs/specs/README.md)) |
 | API contract for the apps (126 operations) and mock server | Done ([contracts/HANDOVER.md](contracts/HANDOVER.md)) |
-| Core API, Payments service | Next |
+| Core API foundation (server, guards, errors, validation, idempotency, tokens, encryption) | Done ([cmd/core-api](cmd/core-api), [internal/platform](internal/platform)) |
+| Core API modules, Payments service | Next: sign-in, then profile, payments, trips |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout
@@ -45,11 +46,18 @@ built from, and the design documents.
 Needs Go 1.24+ and Docker Desktop.
 
 ```bash
-go vet ./... && go test ./...      # unit and architecture tests (database tests skip without a database)
+go vet ./... && go test ./...      # unit, contract and architecture tests (database tests skip without a database)
 docker compose up -d               # PostgreSQL + PostGIS and Redis
 ```
 
-Database setup, seeds and the full database test run: [db/README.md](db/README.md).
+Create and seed the databases as in [db/README.md](db/README.md), then run the Core API:
+
+```bash
+cp .env.example .env               # local settings with public development keys
+go run ./cmd/core-api              # http://localhost:8080/healthz and /readyz
+```
+
+After changing the contract: `go generate ./...` bundles it and regenerates the Go types.
 
 ## Read next
 
