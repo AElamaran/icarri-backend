@@ -1,0 +1,152 @@
+# Handover guide for app developers (mobile and web)
+
+Everything needed to build the Icarri apps against the API, before and after the backend is running.
+
+## 1. What you get
+
+| What | Where |
+|---|---|
+| The API contract: every endpoint, request, response, error and example | `contracts/openapi/openapi.yaml` (generated; read-only) |
+| Which screen uses which endpoint | `docs/specs/phase-1-map.md` |
+| What each feature must do, with numbered acceptance criteria | `docs/specs/` |
+| The clickable prototype | `docs/product/prototype.html` |
+
+The contract is the source of truth. If a screen needs something the contract doesn't have, ask the
+backend team to change the contract first. Never guess a field.
+
+## 2. Run the mock server (no backend needed)
+
+Needs Node 22+. From the icarri-backend folder:
+
+```bash
+npx -y @stoplight/prism-cli@5.16.0 mock contracts/openapi/openapi.yaml -p 4010 -h 0.0.0.0
+```
+
+It answers every endpoint with the contract's examples (Ishan's booking on Nimal's van, Colombo →
+Kandy, seat 6) and checks your requests: a missing field, a missing token or a missing
+`Idempotency-Key` gets the same error the real server would return.
+
+| Tip | How |
+|---|---|
+| See an error screen | add the header `Prefer: code=409` (or 404, 422, 503, ...) |
+| Get varied fake data instead of the fixed examples | start Prism with `-d` |
+| Any token works on the mock | send `Authorization: Bearer test` |
+
+## 3. Base URLs
+
+| Situation | Base URL |
+|---|---|
+| Mock, Android emulator | `http://10.0.2.2:4010` |
+| Mock, phone on the same Wi-Fi | `http://<PC IP address>:4010` |
+| Local backend, Android emulator | `http://10.0.2.2:8080` |
+| Local backend, phone on the same Wi-Fi | `http://<PC IP address>:8080` |
+
+Keep the base URL in config (`EXPO_PUBLIC_API_BASE_URL`), never in code.
+
+## 4. Generate the API client
+
+Generate types and a client from the contract; never hand-write API types. A light, well-supported
+choice for both React Native and Next.js:
+
+```bash
+npx openapi-typescript <path>/contracts/openapi/openapi.yaml -o src/api/generated/schema.ts
+```
+
+Then call the API with `openapi-fetch` using those types. Regenerate whenever the contract changes;
+the generated folder is git-ignored in the app repositories.
+
+## 5. Sign-in
+
+1. `POST /v1/auth/otp/request` with `{ "phone": "+94771234567" }`. Normalise what the user types
+   ("077 123 4567") to `+947XXXXXXXX` first.
+2. `POST /v1/auth/otp/verify` with the phone, the code, `role` (CUSTOMER or DRIVER, from "I am a"),
+   the device info and the accepted Terms and Privacy versions (`GET /v1/ref/legal-documents`).
+3. **OTP is bypassed for now** on local and test servers (`delivery: "BYPASS"`): the code is **1234**.
+   Build the real two-step screens anyway; SMS is switched on later with no app change.
+4. Store the tokens in secure storage (`expo-secure-store` on mobile; `HttpOnly` cookies on web).
+5. The access token lasts 15 minutes. On a 401, call `POST /v1/auth/token/refresh` **once**, then retry
+   the request. Refresh tokens are single use. If the refresh fails, sign the user out.
+6. `POST /v1/auth/logout` on Log Out.
+
+## 6. Modes: customer and driver
+
+After sign-in, read `GET /v1/me`:
+
+- `modes.customer` true: customer screens available (Home uses `GET /v1/customer/home`).
+- `modes.driver` null: show "Become a driver", which calls `POST /v1/me/driver-application` and opens onboarding.
+- `modes.driver.status` not `APPROVED`: show onboarding (`GET /v1/driver/onboarding`), not driver tools.
+- `APPROVED`: driver screens available (Home uses `GET /v1/driver/home`).
+
+The switch only changes what the app shows. The server checks every request, so never send a user
+id, driver id or role.
+
+## 7. Headers
+
+| Header | When |
+|---|---|
+| `Authorization: Bearer <access token>` | every call except `/v1/auth/*` and `/v1/ref/*` |
+| `Content-Type: application/json` | requests with a body |
+| `Idempotency-Key: <uuid>` | operations marked `x-idempotency: required` (bookings, payments, ride requests, trips, top-ups, payouts) |
+| `X-Client: mobile/<version> (<android or ios>)` or `web/<version> (web)` | every call |
+
+**Idempotency key rule:** make one UUID when the user taps the button, reuse it for every retry of
+that tap, and make a new one for the next tap. This is what stops a weak network from booking twice.
+
+## 8. Errors
+
+Errors are `application/problem+json`:
+
+```json
+{ "type": "about:blank", "title": "That seat was just taken. Please choose another.",
+  "status": 409, "code": "seat_unavailable", "request_id": "7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60" }
+```
+
+- Show `title` to the user. Branch on `code`, never on the text.
+- 422 has `errors[]` with `field` and `message`: show them next to the inputs.
+- 404 also means "not yours".
+- 429: wait `Retry-After` seconds. 503: retry with the same idempotency key.
+- Log `request_id` and include it in bug reports; the backend finds the request with it.
+
+## 9. Data formats
+
+- **Money:** `{ "amount_cents": 85000, "currency": "LKR" }` is Rs. 850.00. Format it for display; never use floats for arithmetic.
+- **Times:** UTC in the API (`2026-09-03T01:00:00Z`); show Asia/Colombo time (6:30 AM).
+- **Lists:** pass `next_cursor` back as `cursor` for the next page; null means the last page.
+- **Text from the API in three languages:** activity items send `title_key` + `title_params`; render
+  them with your translations.
+
+## 10. Polling (until live updates arrive)
+
+| Screen | Call | Every |
+|---|---|---|
+| My request card while SEARCHING | `GET /v1/customer/ride-requests/{id}` | 5 s |
+| Ride Tracking | `GET /v1/customer/bookings/{id}` | 15 s |
+| Driver: Incoming Ride Requests while online | `GET /v1/driver/offers` | 10 s |
+| Driver: location while online | `PUT /v1/driver/shift/location` | 30 s |
+| Open chat | `GET …/messages?after_id=<last id>` | 10 s |
+
+Stop polling when the screen is closed or the app is in the background (except the driver's location
+heartbeat while online).
+
+## 11. What is served when
+
+`x-stage` on each operation:
+
+| Stage | Meaning |
+|---|---|
+| `L` | Served by the local backend (most endpoints) |
+| `S-notify` | Notification inbox, preferences, push tokens: build the UI against the mock; served later |
+| `S-card` | Saved cards: build against the mock; served later |
+
+## 12. Contract changes
+
+Contract changes are pull requests in icarri-backend that list the changed operations. Additions
+don't break you. Anything breaking gets a new version and is agreed with you first.
+
+## 13. Done checklist for a screen
+
+- [ ] Matches the prototype and the spec's acceptance criteria
+- [ ] Loading, empty, error and offline states
+- [ ] Every error shows `title`; `request_id` is logged
+- [ ] Buttons that book or pay send one idempotency key per tap and are disabled while waiting
+- [ ] Works against the mock, then against the local backend

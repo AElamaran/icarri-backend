@@ -1,0 +1,188 @@
+paths:
+  /v1/auth/otp/request:
+    post:
+      operationId: authRequestOtp
+      summary: Send a sign-in code to a phone number
+      description: |
+        Starts sign-in. In bypass mode (local and test servers) no SMS is sent and `delivery` is
+        `BYPASS`; use the fixed code from the handover guide. Rate limited per phone and per IP.
+        AUTH-01, AUTH-02, AUTH-07.
+      tags: [Auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequestInput' }
+      responses:
+        '202':
+          description: Code sent (or bypassed).
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpRequestResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/auth/otp/verify:
+    post:
+      operationId: authVerifyOtp
+      summary: Verify the code and sign in (creates the account if new)
+      description: |
+        Returns tokens and the profile. For a new user, `role` decides the starting roles: CUSTOMER,
+        or CUSTOMER + DRIVER with a driver profile in ONBOARDING. For an existing user `role` only
+        chooses the starting mode in the app. AUTH-03 to AUTH-06, AUTH-11.
+      tags: [Auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerifyInput' }
+      responses:
+        '200':
+          description: Signed in.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/auth/token/refresh:
+    post:
+      operationId: authRefreshToken
+      summary: Exchange a refresh token for new tokens
+      description: |
+        Refresh tokens are single use. Using one twice revokes the whole session (401
+        `session_revoked`); sign in again. AUTH-08, AUTH-09.
+      tags: [Auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRefreshInput' }
+      responses:
+        '200':
+          description: New tokens.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/auth/logout:
+    post:
+      operationId: authLogout
+      summary: Sign out on this device
+      description: Revokes this device's session. Other devices stay signed in. AUTH-10.
+      tags: [Auth]
+      x-stage: L
+      responses:
+        '204':
+          description: Signed out.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+components:
+  schemas:
+    Phone:
+      type: string
+      description: Sri Lankan mobile number in E.164 form.
+      pattern: '^\+947[0-9]{8}$'
+      example: '+94771234567'
+    OtpRequestInput:
+      type: object
+      required: [phone]
+      properties:
+        phone: { $ref: '#/components/schemas/Phone' }
+    OtpRequestResult:
+      example:
+        {delivery: BYPASS, expires_in_seconds: 300, resend_after_seconds: 30}
+      type: object
+      required: [delivery, expires_in_seconds, resend_after_seconds]
+      properties:
+        delivery: { type: string, enum: [SMS, BYPASS], description: BYPASS only on non-production servers., example: BYPASS }
+        expires_in_seconds: { type: integer, example: 300 }
+        resend_after_seconds: { type: integer, example: 30 }
+    DeviceInput:
+      type: object
+      required: [install_id, client, platform, app_version]
+      properties:
+        install_id: { type: string, format: uuid, description: Random id made once per app install (or browser profile)., example: 5d0e8f7a-1b2c-4d3e-8f9a-0b1c2d3e4f5a }
+        client: { type: string, enum: [MOBILE_APP, USER_WEB], example: MOBILE_APP }
+        platform: { type: string, enum: [ANDROID, IOS, WEB], example: ANDROID }
+        app_version: { type: string, maxLength: 32, example: 1.0.0 }
+        os_version: { type: string, nullable: true, maxLength: 32, example: '15' }
+        device_model: { type: string, nullable: true, maxLength: 64, example: Samsung Galaxy A54 }
+    LegalAcceptance:
+      type: object
+      required: [document_type, version]
+      properties:
+        document_type: { type: string, enum: [TERMS, PRIVACY], example: TERMS }
+        version: { type: string, example: '2026-09-01' }
+    OtpVerifyInput:
+      type: object
+      required: [phone, code, device]
+      properties:
+        phone: { $ref: '#/components/schemas/Phone' }
+        code: { type: string, pattern: '^[0-9]{4,6}$', example: '1234' }
+        role: { type: string, enum: [CUSTOMER, DRIVER], default: CUSTOMER, description: '"I am a Client" or "Driver / Owner".', example: CUSTOMER }
+        device: { $ref: '#/components/schemas/DeviceInput' }
+        accepted_legal:
+          type: array
+          description: The Terms and Privacy versions shown on the sign-in screen (from /v1/ref/legal-documents).
+          items: { $ref: '#/components/schemas/LegalAcceptance' }
+    AuthTokens:
+      type: object
+      required: [token_type, access_token, access_token_expires_in, refresh_token, refresh_token_expires_in]
+      properties:
+        token_type: { type: string, enum: [Bearer], example: Bearer }
+        access_token: { type: string, example: eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzYjI0In0.c2lnbmF0dXJl }
+        access_token_expires_in: { type: integer, description: Seconds., example: 900 }
+        refresh_token: { type: string, example: rt_1m8Qw3T5pZk2Xv9Lr0aB7cD4eF6gH }
+        refresh_token_expires_in: { type: integer, description: Seconds., example: 2592000 }
+    AuthSession:
+      example:
+        token_type: Bearer
+        access_token: eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YjJkIn0.c2lnbmF0dXJl
+        access_token_expires_in: 900
+        refresh_token: rt_1m8Qw3T5pZk2Xv9Lr0aB7cD4eF6gH
+        refresh_token_expires_in: 2592000
+        is_new_user: false
+        me:
+          id: 9b2d7c1e-4f3a-4b5c-8d6e-7f8091a2b3c4
+          full_name: Ishan Fernando
+          preferred_name: Ishan
+          display_name: Ishan
+          initials: IF
+          phone_hint: +94 77 ••• 4567
+          email_hint: ish•••@mail.com
+          language: en
+          status: ACTIVE
+          id_verified: true
+          roles: [CUSTOMER]
+          modes: {customer: true, driver: null}
+          customer_rating: {rating_avg: 4.9, rating_count: 37}
+      allOf:
+        - { $ref: '#/components/schemas/AuthTokens' }
+        - type: object
+          required: [is_new_user, me]
+          properties:
+            is_new_user: { type: boolean, example: false }
+            me: { $ref: '#/components/schemas/Me' }
+    TokenRefreshInput:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string, minLength: 10, maxLength: 512, example: rt_1m8Qw3T5pZk2Xv9Lr0aB7cD4eF6gH }

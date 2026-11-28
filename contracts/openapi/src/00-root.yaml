@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: Icarri API
+  version: 1.0.0
+  description: |
+    The HTTP API of **Icarri — Multi Service Ride**, used by the mobile app, the user web app and the
+    admin portal. Phase 1 covers sign-in, profile, home, seat booking, on-demand ride requests,
+    driver onboarding and trips, wallet, earnings, chat and admin operations.
+
+    Behaviour is specified in `docs/specs` (acceptance-criterion ids such as `BOOK-04` appear in the
+    descriptions). The handover guide for app developers is `contracts/HANDOVER.md`.
+
+    ## Endpoint groups
+
+    | Group | Who | Notes |
+    |---|---|---|
+    | `/v1/auth/*` | anyone | sign-in; tokens |
+    | `/v1/ref/*` | anyone | read-only reference data |
+    | `/v1/me/*` | any signed-in user | own profile, wallet, activity, chat |
+    | `/v1/customer/*` | users with the CUSTOMER role | |
+    | `/v1/driver/*` | users with the DRIVER role | most need an **approved** driver profile (403 `driver_not_approved`) |
+    | `/v1/admin/*` | staff only, with a separate staff token | |
+
+    The server identifies the caller from the token. Never send a user id, driver id or role.
+
+    ## Conventions
+
+    - **Money** is `{ "amount_cents": 85000, "currency": "LKR" }`: integer cents, never a float.
+    - **Times** are RFC 3339 in UTC (`2026-09-03T01:00:00Z`); apps display Asia/Colombo time.
+      **Dates** are `YYYY-MM-DD` in Asia/Colombo.
+    - **Lists** use keyset paging: `?limit=20&cursor=…`; the response has `items` and `next_cursor`
+      (null on the last page). Cursors are opaque.
+    - **Errors** use RFC 9457 problem details (`application/problem+json`) with a stable `code` and the
+      `request_id`. Branch on `code`, show `title`. A resource that exists but isn't yours answers 404.
+    - **Idempotency:** operations marked `x-idempotency: required` need an `Idempotency-Key` header (a
+      UUID made once per user action). Retrying with the same key and body returns the first result;
+      the same key with a different body returns 409 `idempotency_key_reused`.
+    - **Request ids:** every response has `X-Request-Id`. Put it in bug reports.
+    - **Clients** send `X-Client: <app>/<version> (<platform>)`, e.g. `mobile/1.0.0 (android)`.
+    - **Stages:** `x-stage` on each operation says where it is served. `L` = the local backend now;
+      `S-notify`, `S-live`, `S-card` = in the contract and mock now, served when the Notifications
+      service, the Realtime service or card payments land.
+  contact:
+    name: Icarri backend team
+servers:
+  - url: http://localhost:8080
+    description: Local Core API
+  - url: http://localhost:4010
+    description: Mock server (examples from this contract)
+security:
+  - userBearer: []
+tags:
+  - name: Auth
+    description: Sign-in with phone and one-time code; tokens. Spec AUTH.
+  - name: Reference
+    description: Places, vehicle types and legal documents.
+  - name: Me
+    description: The signed-in user's profile, addresses, emergency contacts and account. Spec PROF.
+  - name: Activity
+    description: Recent activity shown on Home. Spec HOME.
+  - name: Wallet
+    description: Wallet balance, history and top-ups. Spec PAY.
+  - name: Chat
+    description: Messages between a customer and a driver. Spec CHAT.
+  - name: Notifications
+    description: In-app notification inbox and preferences (Notifications service).
+  - name: Customer home
+    description: The customer Home screen in one call. Spec HOME.
+  - name: Customer trips
+    description: Searching posted trips and their seat maps. Spec BOOK.
+  - name: Customer bookings
+    description: Booking seats, tracking, paying, rating, SOS. Spec BOOK.
+  - name: Customer ride requests
+    description: On-demand ride requests to nearby drivers. Spec REQ.
+  - name: Driver home
+    description: The driver Home screen in one call. Spec HOME.
+  - name: Driver shift
+    description: Going online and offline; location heartbeat. Spec TRIP.
+  - name: Driver offers
+    description: Ride requests offered to the driver. Spec REQ.
+  - name: Driver trips
+    description: Posting trips and running them. Spec TRIP.
+  - name: Driver passengers
+    description: Per-passenger actions during a trip. Spec TRIP.
+  - name: Driver onboarding
+    description: Documents and submission for review. Spec ONB.
+  - name: Driver vehicles
+    description: Vehicles and their documents. Spec ONB.
+  - name: Driver earnings
+    description: Weekly earnings, payout account and payouts. Spec PAY.
+  - name: Admin auth
+    description: Staff sign-in. Spec ADM.
+  - name: Admin drivers
+    description: Driver and vehicle review. Spec ADM.
+  - name: Admin users
+    description: Finding, suspending and reactivating users. Spec ADM.
+  - name: Admin operations
+    description: Trips, bookings and SOS alerts. Spec ADM.
+  - name: Admin finance
+    description: Payouts, payout accounts, refunds and commission. Spec ADM.
+  - name: Admin reference
+    description: Places and vehicle types. Spec ADM.
+  - name: Admin audit
+    description: Who did what. Spec ADM.
+x-tagGroups:
+  - name: Shared
+    tags: [Auth, Reference, Me, Activity, Wallet, Chat, Notifications]
+  - name: Customer
+    tags: [Customer home, Customer trips, Customer bookings, Customer ride requests]
+  - name: Driver
+    tags: [Driver home, Driver shift, Driver offers, Driver trips, Driver passengers, Driver onboarding, Driver vehicles, Driver earnings]
+  - name: Admin
+    tags: [Admin auth, Admin drivers, Admin users, Admin operations, Admin finance, Admin reference, Admin audit]

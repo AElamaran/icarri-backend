@@ -1,0 +1,1503 @@
+paths:
+  /v1/admin/auth/otp/request:
+    post:
+      operationId: adminRequestOtp
+      summary: Staff sign-in, step 1
+      description: Same flow as user sign-in; only staff can complete it.
+      tags: [Admin auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequestInput' }
+      responses:
+        '202':
+          description: Code sent (or bypassed).
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpRequestResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/admin/auth/otp/verify:
+    post:
+      operationId: adminVerifyOtp
+      summary: Staff sign-in, step 2
+      description: Non-staff users get 403 `forbidden`. Staff tokens last 10 minutes; refresh tokens 12 hours. ADM-01.
+      tags: [Admin auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffOtpVerifyInput' }
+      responses:
+        '200':
+          description: Signed in.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/admin/auth/token/refresh:
+    post:
+      operationId: adminRefreshToken
+      summary: Refresh a staff session
+      tags: [Admin auth]
+      security: []
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRefreshInput' }
+      responses:
+        '200':
+          description: New tokens.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/auth/logout:
+    post:
+      operationId: adminLogout
+      summary: Staff sign out
+      tags: [Admin auth]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '204':
+          description: Signed out.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/admin/me:
+    get:
+      operationId: adminGetMe
+      summary: My staff profile and permissions
+      description: Use `permissions` to show only the screens this person can use.
+      tags: [Admin auth]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: Staff profile.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffMe' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/admin/drivers:
+    get:
+      operationId: adminListDrivers
+      summary: Driver review queue and search
+      description: 'Needs `kyc.review`. Default: PENDING_REVIEW, oldest first.'
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [ONBOARDING, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, DEACTIVATED], default: PENDING_REVIEW }
+        - name: query
+          in: query
+          description: Exact phone number (+947…) or part of a name.
+          schema: { type: string, minLength: 2, maxLength: 60 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of drivers.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminDriverSummary' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/drivers/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: adminGetDriver
+      summary: A driver with documents and vehicles
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: The driver.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDriver' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/admin/drivers/{userId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminApproveDriver
+      summary: Approve a driver
+      description: Every required document must be approved first (409 `documents_not_approved`). ADM-03 to ADM-05.
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: APPROVED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDriver' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/admin/drivers/{userId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminRejectDriver
+      summary: Reject a driver application
+      description: The reason is shown to the driver. ADM-06.
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: REJECTED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDriver' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/drivers/{userId}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminSuspendDriver
+      summary: Suspend a driver (driving only)
+      description: Takes the driver offline and blocks driver endpoints; they can still ride as a customer.
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: SUSPENDED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDriver' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/drivers/{userId}/reinstate:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminReinstateDriver
+      summary: Reinstate a suspended driver
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: APPROVED again.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDriver' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/driver-documents/{documentId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      operationId: adminApproveDriverDocument
+      summary: Approve a driver document
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: APPROVED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/admin/driver-documents/{documentId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      operationId: adminRejectDriverDocument
+      summary: Reject a driver document
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: REJECTED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDocument' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/vehicles:
+    get:
+      operationId: adminListVehicles
+      summary: Vehicle review queue and search
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, RETIRED], default: PENDING_REVIEW }
+        - name: plate_no
+          in: query
+          schema: { type: string, minLength: 4, maxLength: 16 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of vehicles.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminVehicle' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/vehicles/{vehicleId}:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      operationId: adminGetVehicle
+      summary: A vehicle with documents and owner
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: The vehicle.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVehicle' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/admin/vehicles/{vehicleId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    post:
+      operationId: adminApproveVehicle
+      summary: Approve a vehicle
+      description: Its documents must be approved first (409 `documents_not_approved`).
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: APPROVED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVehicle' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/admin/vehicles/{vehicleId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    post:
+      operationId: adminRejectVehicle
+      summary: Reject a vehicle
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: REJECTED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVehicle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/vehicle-documents/{documentId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      operationId: adminApproveVehicleDocument
+      summary: Approve a vehicle document
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: APPROVED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/admin/vehicle-documents/{documentId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      operationId: adminRejectVehicleDocument
+      summary: Reject a vehicle document
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: REJECTED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDocument' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/files/{fileId}/download:
+    parameters:
+      - $ref: '#/components/parameters/FileId'
+    get:
+      operationId: adminGetFileDownload
+      summary: Short-lived link to a document file
+      description: The link lasts 5 minutes; each request is written to the audit log.
+      tags: [Admin drivers]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: Download link.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileDownload' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/admin/users:
+    get:
+      operationId: adminListUsers
+      summary: Find users
+      description: Exact phone match (blind index) or part of a name. Results show phone hints only. ADM-11.
+      tags: [Admin users]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 60, example: '+94771234567' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of users.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminUserSummary' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: adminGetUser
+      summary: User overview
+      tags: [Admin users]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: The user.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/admin/users/{userId}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminSuspendUser
+      summary: Suspend a user account
+      description: Revokes every session and takes a driver offline. ADM-07.
+      tags: [Admin users]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: SUSPENDED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/users/{userId}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminReactivateUser
+      summary: Reactivate a suspended account
+      tags: [Admin users]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: ACTIVE.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/trips:
+    get:
+      operationId: adminListTrips
+      summary: Find trips
+      description: By reference, or by driver and date.
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: ref
+          in: query
+          schema: { type: string, example: TR-7KQ2MXPA }
+        - name: driver_user_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of trips.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminTrip' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/trips/{tripId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      operationId: adminCancelTrip
+      summary: Cancel a trip as staff
+      description: Every active booking is cancelled by STAFF with the reason.
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: CANCELLED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTrip' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/bookings:
+    get:
+      operationId: adminListBookings
+      summary: Find bookings
+      description: By reference, by customer, or by trip.
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: ref
+          in: query
+          schema: { type: string, example: BK-4M9X2QTA }
+        - name: customer_user_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: trip_id
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of bookings.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminBooking' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/bookings/{bookingId}/refund:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      operationId: adminRefundBooking
+      summary: Refund a wallet payment to the wallet
+      description: 'Needs `payout.approve`. At most once and at most the amount paid. ADM-10.'
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefundInput' }
+      responses:
+        '200':
+          description: Refunded.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/sos-alerts:
+    get:
+      operationId: adminListSosAlerts
+      summary: SOS queue
+      description: 'Needs `sos.handle`. Default: OPEN, oldest first.'
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [OPEN, ACKNOWLEDGED, RESOLVED, FALSE_ALARM], default: OPEN }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of alerts.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminSosAlert' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/sos-alerts/{alertId}/acknowledge:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    post:
+      operationId: adminAcknowledgeSos
+      summary: I'm handling this alert
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: ACKNOWLEDGED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSosAlert' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/admin/sos-alerts/{alertId}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    post:
+      operationId: adminResolveSos
+      summary: Close an alert
+      description: ADM-09.
+      tags: [Admin operations]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SosResolveInput' }
+      responses:
+        '200':
+          description: RESOLVED or FALSE_ALARM.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSosAlert' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/payouts:
+    get:
+      operationId: adminListPayouts
+      summary: Payout queue
+      description: 'Needs `payout.approve`. Default: REQUESTED and PENDING_APPROVAL.'
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [REQUESTED, PENDING_APPROVAL, APPROVED, SENT, PAID, FAILED, CANCELLED] }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of payouts.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminPayout' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/payouts/{payoutId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    post:
+      operationId: adminApprovePayout
+      summary: Approve a payout
+      description: Above Rs. 50,000 two different approvers are needed (409 `second_approver_required`). Nobody approves their own payout. ADM-08.
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: PENDING_APPROVAL (first of two) or APPROVED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPayout' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/payouts/{payoutId}/mark-sent:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    post:
+      operationId: adminMarkPayoutSent
+      summary: Bank transfer initiated
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: SENT.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPayout' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/payouts/{payoutId}/mark-paid:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    post:
+      operationId: adminMarkPayoutPaid
+      summary: Bank confirmed the transfer
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkPaidInput' }
+      responses:
+        '200':
+          description: PAID.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPayout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/payouts/{payoutId}/mark-failed:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    post:
+      operationId: adminMarkPayoutFailed
+      summary: The transfer failed
+      description: The amount returns to the driver's available earnings.
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: FAILED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPayout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/payout-accounts/{accountId}/verify:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      operationId: adminVerifyPayoutAccount
+      summary: Mark a driver's bank account as verified
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: VERIFIED.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutAccount' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/commission-rules:
+    get:
+      operationId: adminListCommissionRules
+      summary: Commission rates, current and scheduled
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: Rules.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CommissionRule' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      operationId: adminScheduleCommissionRule
+      summary: Schedule a new commission rate
+      description: Takes effect at `effective_from` (in the future) and ends the current rule then. Rates never change retroactively.
+      tags: [Admin finance]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommissionRuleInput' }
+      responses:
+        '201':
+          description: Scheduled.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionRule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/admin/places:
+    get:
+      operationId: adminListPlaces
+      summary: Places
+      tags: [Admin reference]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: query
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 60 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of places.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminPlace' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      operationId: adminCreatePlace
+      summary: Add a place
+      tags: [Admin reference]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceInput' }
+      responses:
+        '201':
+          description: Added.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPlace' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/places/{placeId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    patch:
+      operationId: adminUpdatePlace
+      summary: Edit a place
+      tags: [Admin reference]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPlace' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/vehicle-types:
+    get:
+      operationId: adminListVehicleTypes
+      summary: Vehicle types, including inactive ones
+      tags: [Admin reference]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      responses:
+        '200':
+          description: Vehicle types.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminVehicleType' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/vehicle-types/{code}:
+    parameters:
+      - $ref: '#/components/parameters/VehicleTypeCodePath'
+    patch:
+      operationId: adminUpdateVehicleType
+      summary: Edit a vehicle type
+      description: Names, capacities, display order and active flag. The code and seat selection can't change.
+      tags: [Admin reference]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleTypeUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVehicleType' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/admin/audit-log:
+    get:
+      operationId: adminListAuditLog
+      summary: Who did what
+      description: Needs `audit.view`. Newest first.
+      tags: [Admin audit]
+      security: [{ staffBearer: [] }]
+      x-stage: L
+      parameters:
+        - name: actor_user_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          schema: { type: string, maxLength: 60, example: driver.approve }
+        - name: subject_type
+          in: query
+          schema: { type: string, maxLength: 40, example: DRIVER }
+        - name: subject_id
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of audit entries.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    StaffOtpVerifyInput:
+      type: object
+      required: [phone, code]
+      properties:
+        phone: { $ref: '#/components/schemas/Phone' }
+        code: { type: string, pattern: '^[0-9]{4,6}$', example: '1234' }
+    StaffSession:
+      allOf:
+        - { $ref: '#/components/schemas/AuthTokens' }
+        - type: object
+          required: [staff]
+          properties:
+            staff: { $ref: '#/components/schemas/StaffMe' }
+    StaffMe:
+      type: object
+      required: [id, display_name, roles, permissions]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string, example: Kavindi Jayasuriya }
+        roles:
+          type: array
+          items: { type: string, enum: [SUPPORT, FINANCE, ADMIN, SUPER_ADMIN] }
+          example: [ADMIN]
+        permissions:
+          type: array
+          items: { type: string }
+          example: [kyc.review, user.suspend, sos.handle, audit.view]
+
+    AdminDriverSummary:
+      type: object
+      required: [user_id, full_name, phone_hint, status, operator_kind, submitted_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string, example: Nimal Perera }
+        phone_hint: { type: string, example: +94 77 ••• 2233 }
+        status: { type: string, enum: [ONBOARDING, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, DEACTIVATED], example: PENDING_REVIEW }
+        operator_kind: { type: string, enum: [INDIVIDUAL, BUSINESS], example: INDIVIDUAL }
+        business_name: { type: string, nullable: true }
+        submitted_at: { type: string, format: date-time, nullable: true, example: '2026-09-01T10:00:00Z' }
+    AdminDriver:
+      allOf:
+        - { $ref: '#/components/schemas/AdminDriverSummary' }
+        - type: object
+          required: [documents, vehicles, rating_count, completed_trip_count]
+          properties:
+            rejection_reason: { type: string, nullable: true }
+            suspended_reason: { type: string, nullable: true }
+            approved_at: { type: string, format: date-time, nullable: true }
+            rating_avg: { type: number, format: double, nullable: true, example: 4.8 }
+            rating_count: { type: integer, example: 212 }
+            completed_trip_count: { type: integer, example: 340 }
+            documents: { type: array, items: { $ref: '#/components/schemas/AdminDocument' } }
+            vehicles: { type: array, items: { $ref: '#/components/schemas/AdminVehicle' } }
+    AdminDocument:
+      type: object
+      required: [id, document_type, status, files, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        document_type: { type: string, enum: [NIC, DRIVING_LICENCE, VEHICLE_REGISTRATION, REVENUE_LICENCE, INSURANCE], example: DRIVING_LICENCE }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, EXPIRED, SUPERSEDED], example: PENDING }
+        number_hint: { type: string, nullable: true, example: ••••••4521 }
+        issued_on: { type: string, format: date, nullable: true }
+        expires_on: { type: string, format: date, nullable: true, example: '2030-04-11' }
+        rejection_reason: { type: string, nullable: true }
+        reviewed_at: { type: string, format: date-time, nullable: true }
+        files:
+          type: array
+          items:
+            type: object
+            required: [file_id, content_type, size_bytes]
+            properties:
+              file_id: { type: string, format: uuid }
+              content_type: { type: string, example: image/jpeg }
+              size_bytes: { type: integer, example: 845123 }
+        created_at: { type: string, format: date-time, example: '2026-09-01T09:35:00Z' }
+    AdminVehicle:
+      type: object
+      required: [id, owner_user_id, owner_name, vehicle_type, display_name, plate_no, passenger_capacity, status, documents]
+      properties:
+        id: { type: string, format: uuid }
+        owner_user_id: { type: string, format: uuid }
+        owner_name: { type: string, example: Nimal Perera }
+        vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+        display_name: { type: string, example: Toyota HiAce }
+        model_year: { type: integer, nullable: true, example: 2019 }
+        plate_no: { type: string, example: WP CAB-1234 }
+        passenger_capacity: { type: integer, example: 15 }
+        status: { type: string, enum: [DRAFT, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, RETIRED], example: PENDING_REVIEW }
+        rejection_reason: { type: string, nullable: true }
+        documents: { type: array, items: { $ref: '#/components/schemas/AdminDocument' } }
+    FileDownload:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url: { type: string, format: uri, example: 'http://localhost:9000/icarri-private/docs/9c1b2a3f?X-Amz-Signature=abc' }
+        expires_at: { type: string, format: date-time, example: '2026-09-01T10:05:00Z' }
+
+    AdminUserSummary:
+      type: object
+      required: [user_id, full_name, phone_hint, status, roles, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string, example: Ishan Fernando }
+        phone_hint: { type: string, example: +94 77 ••• 4567 }
+        status: { type: string, enum: [ACTIVE, SUSPENDED, PENDING_DELETION, ANONYMISED], example: ACTIVE }
+        roles:
+          type: array
+          items: { type: string, enum: [CUSTOMER, DRIVER, PARTNER, SUPPORT, FINANCE, ADMIN, SUPER_ADMIN] }
+          example: [CUSTOMER]
+        created_at: { type: string, format: date-time, example: '2026-08-15T08:00:00Z' }
+    AdminUser:
+      allOf:
+        - { $ref: '#/components/schemas/AdminUserSummary' }
+        - type: object
+          required: [completed_booking_count, cancelled_booking_count, no_show_count, cash_payment_allowed]
+          properties:
+            email_hint: { type: string, nullable: true }
+            suspended_reason: { type: string, nullable: true }
+            last_login_at: { type: string, format: date-time, nullable: true }
+            completed_booking_count: { type: integer, example: 37 }
+            cancelled_booking_count: { type: integer, example: 2 }
+            no_show_count: { type: integer, example: 0 }
+            cash_payment_allowed: { type: boolean, example: true }
+            driver_status: { type: string, nullable: true, enum: [ONBOARDING, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, DEACTIVATED, null], example: null }
+
+    AdminTrip:
+      type: object
+      required: [id, trip_ref, kind, status, driver_user_id, driver_name, vehicle, origin, destination, departure_at, seats_total, seats_available, price_per_seat]
+      properties:
+        id: { type: string, format: uuid }
+        trip_ref: { type: string, example: TR-7KQ2MXPA }
+        kind: { type: string, enum: [SCHEDULED, ON_DEMAND], example: SCHEDULED }
+        status: { $ref: '#/components/schemas/TripStatus' }
+        driver_user_id: { type: string, format: uuid }
+        driver_name: { type: string, example: Nimal Perera }
+        vehicle: { $ref: '#/components/schemas/VehicleSummary' }
+        origin: { $ref: '#/components/schemas/Location' }
+        destination: { $ref: '#/components/schemas/Location' }
+        departure_at: { type: string, format: date-time, example: '2026-09-03T01:00:00Z' }
+        seats_total: { type: integer, example: 15 }
+        seats_available: { type: integer, example: 6 }
+        price_per_seat: { $ref: '#/components/schemas/Money' }
+        cancel_reason: { type: string, nullable: true }
+    AdminBooking:
+      type: object
+      required: [id, booking_ref, status, trip_id, trip_ref, customer_user_id, customer_name, seat_count, fare_total, payment, refunded, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        booking_ref: { type: string, example: BK-4M9X2QTA }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        trip_id: { type: string, format: uuid }
+        trip_ref: { type: string, example: TR-7KQ2MXPA }
+        customer_user_id: { type: string, format: uuid }
+        customer_name: { type: string, example: Ishan Fernando }
+        seat_count: { type: integer, example: 1 }
+        fare_total: { $ref: '#/components/schemas/Money' }
+        payment: { $ref: '#/components/schemas/PaymentInfo' }
+        refunded: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        cancelled_by: { type: string, nullable: true, enum: [CUSTOMER, DRIVER, STAFF, SYSTEM, null], example: null }
+        cancel_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, example: '2026-09-01T09:30:00Z' }
+    RefundInput:
+      type: object
+      required: [amount, reason]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string, minLength: 3, maxLength: 500, example: Driver did not arrive. }
+    AdminSosAlert:
+      type: object
+      required: [id, status, booking_id, booking_ref, raised_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [OPEN, ACKNOWLEDGED, RESOLVED, FALSE_ALARM], example: OPEN }
+        booking_id: { type: string, format: uuid }
+        booking_ref: { type: string, example: BK-4M9X2QTA }
+        raised_by:
+          type: object
+          required: [user_id, display_name, role]
+          properties:
+            user_id: { type: string, format: uuid }
+            display_name: { type: string, example: Ishan Fernando }
+            role: { type: string, enum: [CUSTOMER, DRIVER], example: CUSTOMER }
+            phone: { type: string, description: Full number so support can call back., example: '+94771234567' }
+        location: { allOf: [{ $ref: '#/components/schemas/GeoPoint' }], nullable: true }
+        note: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, example: '2026-09-03T02:15:00Z' }
+        acknowledged_at: { type: string, format: date-time, nullable: true }
+        acknowledged_by_name: { type: string, nullable: true }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        resolution_notes: { type: string, nullable: true }
+    SosResolveInput:
+      type: object
+      required: [outcome, notes]
+      properties:
+        outcome: { type: string, enum: [RESOLVED, FALSE_ALARM], example: RESOLVED }
+        notes: { type: string, minLength: 3, maxLength: 2000, example: Called the customer; the driver was stopped by police for a routine check. }
+
+    AdminPayout:
+      allOf:
+        - { $ref: '#/components/schemas/Payout' }
+        - type: object
+          required: [driver_user_id, driver_name, account]
+          properties:
+            driver_user_id: { type: string, format: uuid }
+            driver_name: { type: string, example: Nimal Perera }
+            account: { $ref: '#/components/schemas/PayoutAccount' }
+            approved_by_name: { type: string, nullable: true }
+            second_approver_name: { type: string, nullable: true }
+            needs_second_approver: { type: boolean, example: false }
+            bank_reference: { type: string, nullable: true }
+    MarkPaidInput:
+      type: object
+      required: [bank_reference]
+      properties:
+        bank_reference: { type: string, minLength: 3, maxLength: 60, example: CEFT-20260907-001234 }
+    CommissionRule:
+      type: object
+      required: [id, service_type, rate_bps, effective_from]
+      properties:
+        id: { type: string, format: uuid }
+        service_type: { type: string, enum: [SEAT_BOOKING, ON_DEMAND_RIDE, PARCEL], example: SEAT_BOOKING }
+        vehicle_type: { allOf: [{ $ref: '#/components/schemas/VehicleTypeCode' }], nullable: true, description: Null applies to every vehicle type. }
+        rate_bps: { type: integer, minimum: 0, maximum: 10000, example: 1500 }
+        effective_from: { type: string, format: date-time, example: '2026-09-01T00:00:00Z' }
+        effective_until: { type: string, format: date-time, nullable: true, example: null }
+    CommissionRuleInput:
+      type: object
+      required: [service_type, rate_bps, effective_from]
+      properties:
+        service_type: { type: string, enum: [SEAT_BOOKING, ON_DEMAND_RIDE, PARCEL], example: SEAT_BOOKING }
+        vehicle_type: { allOf: [{ $ref: '#/components/schemas/VehicleTypeCode' }], nullable: true }
+        rate_bps: { type: integer, minimum: 0, maximum: 10000, example: 1200 }
+        effective_from: { type: string, format: date-time, example: '2026-10-01T00:00:00Z' }
+
+    AdminPlace:
+      allOf:
+        - { $ref: '#/components/schemas/Place' }
+        - type: object
+          required: [slug, popularity_rank, is_active]
+          properties:
+            parent_id: { type: integer, format: int32, nullable: true, example: 3 }
+            slug: { type: string, example: kandy }
+            popularity_rank: { type: integer, example: 2 }
+            is_active: { type: boolean, example: true }
+    PlaceInput:
+      type: object
+      required: [name, kind, slug, lat, lng]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80, example: Kandy }
+        name_si: { type: string, nullable: true, maxLength: 80 }
+        name_ta: { type: string, nullable: true, maxLength: 80 }
+        kind: { type: string, enum: [PROVINCE, DISTRICT, CITY, TOWN, SUBURB, TRANSIT_HUB, LANDMARK], example: CITY }
+        parent_id: { type: integer, format: int32, nullable: true }
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', example: kandy }
+        lat: { type: number, format: double, minimum: -90, maximum: 90, example: 7.2906 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180, example: 80.6337 }
+        popularity_rank: { type: integer, minimum: 0, default: 0 }
+    PlaceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        name_si: { type: string, nullable: true, maxLength: 80 }
+        name_ta: { type: string, nullable: true, maxLength: 80 }
+        parent_id: { type: integer, format: int32, nullable: true }
+        lat: { type: number, format: double, minimum: -90, maximum: 90 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180 }
+        popularity_rank: { type: integer, minimum: 0 }
+        is_active: { type: boolean }
+    AdminVehicleType:
+      allOf:
+        - { $ref: '#/components/schemas/VehicleType' }
+        - type: object
+          required: [sort_order, is_active]
+          properties:
+            sort_order: { type: integer, example: 4 }
+            is_active: { type: boolean, example: true }
+    VehicleTypeUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 40 }
+        name_si: { type: string, minLength: 1, maxLength: 40 }
+        name_ta: { type: string, minLength: 1, maxLength: 40 }
+        default_capacity: { type: integer, minimum: 1, maximum: 80 }
+        max_capacity: { type: integer, minimum: 1, maximum: 80 }
+        sort_order: { type: integer, minimum: 0 }
+        is_active: { type: boolean }
+
+    AuditEntry:
+      type: object
+      required: [id, occurred_at, actor, action, subject_type, subject_id]
+      properties:
+        id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time, example: '2026-09-01T10:12:00Z' }
+        actor:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [CUSTOMER, DRIVER, STAFF, SYSTEM], example: STAFF }
+            user_id: { type: string, format: uuid, nullable: true }
+            display_name: { type: string, nullable: true, example: Kavindi Jayasuriya }
+        action: { type: string, example: driver.approve }
+        subject_type: { type: string, example: DRIVER }
+        subject_id: { type: string, example: 3b241101-e2bb-4255-8caf-4136c566a962 }
+        reason: { type: string, nullable: true }
+        request_id: { type: string, nullable: true, example: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }

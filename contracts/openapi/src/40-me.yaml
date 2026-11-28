@@ -1,0 +1,821 @@
+paths:
+  /v1/me:
+    get:
+      operationId: meGet
+      summary: My profile, roles and modes
+      description: '`modes.driver` is null for non-drivers. Show driver features only when `modes.driver.status` is APPROVED. PROF-01, PROF-02.'
+      tags: [Me]
+      x-stage: L
+      responses:
+        '200':
+          description: The signed-in user.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      operationId: meUpdate
+      summary: Edit my name, email or language
+      description: Send only the fields to change. PROF-03, PROF-04.
+      tags: [Me]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeUpdate' }
+      responses:
+        '200':
+          description: Updated profile.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/driver-application:
+    post:
+      operationId: meApplyAsDriver
+      summary: Become a driver (starts onboarding)
+      description: Adds the DRIVER role and a driver profile in ONBOARDING. 409 `invalid_state` if already a driver. PROF-05.
+      tags: [Me]
+      x-stage: L
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverApplicationInput' }
+      responses:
+        '201':
+          description: Driver application started.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/addresses:
+    get:
+      operationId: meListAddresses
+      summary: My saved addresses
+      tags: [Me]
+      x-stage: L
+      responses:
+        '200':
+          description: Up to 10 addresses, default first.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Address' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      operationId: meCreateAddress
+      summary: Save an address
+      description: One HOME and one WORK address at most (409 `conflict`); 10 in total (422 `limit_reached`). PROF-08.
+      tags: [Me]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '201':
+          description: Saved.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/addresses/{addressId}:
+    parameters:
+      - $ref: '#/components/parameters/AddressId'
+    patch:
+      operationId: meUpdateAddress
+      summary: Edit a saved address
+      tags: [Me]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      operationId: meDeleteAddress
+      summary: Remove a saved address
+      description: PROF-07.
+      tags: [Me]
+      x-stage: L
+      responses:
+        '204':
+          description: Removed.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/me/emergency-contacts:
+    get:
+      operationId: meListEmergencyContacts
+      summary: My emergency contacts
+      tags: [Me]
+      x-stage: L
+      responses:
+        '200':
+          description: Up to 3 contacts, primary first.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/EmergencyContact' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      operationId: meCreateEmergencyContact
+      summary: Add an emergency contact
+      description: At most 3 (422 `limit_reached`); the same phone twice is 409 `conflict`. PROF-06.
+      tags: [Me]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmergencyContactInput' }
+      responses:
+        '201':
+          description: Added.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmergencyContact' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/emergency-contacts/{contactId}:
+    parameters:
+      - $ref: '#/components/parameters/ContactId'
+    delete:
+      operationId: meDeleteEmergencyContact
+      summary: Remove an emergency contact
+      tags: [Me]
+      x-stage: L
+      responses:
+        '204':
+          description: Removed.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/me/deletion-request:
+    post:
+      operationId: meRequestDeletion
+      summary: Delete my account
+      description: |
+        Not allowed with an active booking, trip, request or unpaid amount (409 `invalid_state`).
+        Otherwise the account becomes PENDING_DELETION, every session ends, and it is anonymised after
+        `delete_after` unless the user signs in again to cancel. PROF-09.
+      tags: [Me]
+      x-stage: L
+      responses:
+        '202':
+          description: Deletion scheduled.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeletionRequestResult' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/me/activity:
+    get:
+      operationId: meListActivity
+      summary: My recent activity
+      description: Newest first, keyset paged. HOME-06.
+      tags: [Activity]
+      x-stage: L
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of activity.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ActivityItem' } }
+                  next_cursor: { type: string, nullable: true, example: eyJ0IjoiMjAyNi0wOS0wMVQwOTozMDowMFoifQ }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/wallet:
+    get:
+      operationId: meGetWallet
+      summary: My wallet balance and limits
+      description: PAY-01.
+      tags: [Wallet]
+      x-stage: L
+      responses:
+        '200':
+          description: The wallet.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wallet' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/me/wallet/transactions:
+    get:
+      operationId: meListWalletTransactions
+      summary: My wallet history
+      tags: [Wallet]
+      x-stage: L
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of wallet transactions, newest first.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WalletTransaction' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/me/wallet/top-ups:
+    post:
+      operationId: meCreateTopUp
+      summary: Start a wallet top-up
+      description: |
+        Returns a `checkout_url` to open in a browser view. The wallet is credited only after the
+        payment provider confirms; poll the top-up until it is SUCCEEDED or FAILED. Locally a fake
+        provider page offers "Pay" and "Fail". PAY-02 to PAY-04.
+      tags: [Wallet]
+      x-stage: L
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TopUpInput' }
+      responses:
+        '201':
+          description: Top-up started.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopUp' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/me/wallet/top-ups/{topUpId}:
+    parameters:
+      - $ref: '#/components/parameters/TopUpId'
+    get:
+      operationId: meGetTopUp
+      summary: Top-up status
+      tags: [Wallet]
+      x-stage: L
+      responses:
+        '200':
+          description: The top-up.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopUp' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/me/payment-methods:
+    get:
+      operationId: meListPaymentMethods
+      summary: My saved cards
+      tags: [Wallet]
+      x-stage: S-card
+      responses:
+        '200':
+          description: Saved cards.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SavedCard' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/conversations:
+    get:
+      operationId: meListConversations
+      summary: My conversations
+      description: Newest activity first. CHAT-01.
+      tags: [Chat]
+      x-stage: L
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of conversations.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/conversations/{conversationId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      operationId: meListMessages
+      summary: Messages in a conversation
+      description: |
+        Without parameters: the newest page, newest first. `before_id` pages back in time.
+        `after_id` returns only newer messages (oldest first) for cheap polling every 10 seconds.
+        CHAT-03, CHAT-05.
+      tags: [Chat]
+      x-stage: L
+      parameters:
+        - name: before_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: after_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Messages.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }
+                  has_more: { type: boolean, example: false }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      operationId: meSendMessage
+      summary: Send a message
+      description: Resending with the same `client_message_id` returns the stored message (no duplicate). Closed conversations return 409 `invalid_state`. CHAT-02, CHAT-04, CHAT-06.
+      tags: [Chat]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChatMessageInput' }
+      responses:
+        '201':
+          description: Sent.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/conversations/{conversationId}/read:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      operationId: meMarkConversationRead
+      summary: Mark messages read up to a message
+      tags: [Chat]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [up_to_message_id]
+              properties:
+                up_to_message_id: { type: integer, format: int64, example: 1043 }
+      responses:
+        '204':
+          description: Marked read.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/notifications:
+    get:
+      operationId: meListNotifications
+      summary: My notification inbox
+      tags: [Notifications]
+      x-stage: S-notify
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of notifications, newest first.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, unread_count]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+                  next_cursor: { type: string, nullable: true }
+                  unread_count: { type: integer, example: 2 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/notifications/read-all:
+    post:
+      operationId: meMarkAllNotificationsRead
+      summary: Mark all notifications read
+      tags: [Notifications]
+      x-stage: S-notify
+      responses:
+        '204':
+          description: Done.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/notification-preferences:
+    get:
+      operationId: meGetNotificationPreferences
+      summary: My notification preferences
+      tags: [Notifications]
+      x-stage: S-notify
+      responses:
+        '200':
+          description: Preferences.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    put:
+      operationId: meUpdateNotificationPreferences
+      summary: Change my notification preferences
+      tags: [Notifications]
+      x-stage: S-notify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPreferences' }
+      responses:
+        '200':
+          description: Saved.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/me/push-tokens:
+    post:
+      operationId: meRegisterPushToken
+      summary: Register this device's push token
+      description: Call after sign-in and whenever the push token changes.
+      tags: [Notifications]
+      x-stage: S-notify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushTokenInput' }
+      responses:
+        '204':
+          description: Registered.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  schemas:
+    Me:
+      example:
+        id: 9b2d7c1e-4f3a-4b5c-8d6e-7f8091a2b3c4
+        full_name: Ishan Fernando
+        preferred_name: Ishan
+        display_name: Ishan
+        initials: IF
+        phone_hint: +94 77 ••• 4567
+        email_hint: ish•••@mail.com
+        language: en
+        status: ACTIVE
+        id_verified: true
+        roles: [CUSTOMER]
+        modes: {customer: true, driver: null}
+        customer_rating: {rating_avg: 4.9, rating_count: 37}
+      type: object
+      required: [id, full_name, display_name, initials, phone_hint, language, status, id_verified, roles, modes]
+      properties:
+        id: { type: string, format: uuid, example: 9b2d7c1e-4f3a-4b5c-8d6e-7f8091a2b3c4 }
+        full_name: { type: string, example: Ishan Fernando }
+        preferred_name: { type: string, nullable: true, example: Ishan }
+        display_name: { type: string, description: "Preferred name if set, otherwise the full name.", example: Ishan }
+        initials: { type: string, example: IF }
+        phone_hint: { type: string, example: +94 77 ••• 4567 }
+        email_hint: { type: string, nullable: true, example: ish•••@mail.com }
+        language: { type: string, enum: [en, si, ta], example: en }
+        status: { type: string, enum: [ACTIVE, SUSPENDED, PENDING_DELETION], example: ACTIVE }
+        id_verified: { type: boolean, description: An approved NIC is on file., example: true }
+        roles:
+          type: array
+          items: { type: string, enum: [CUSTOMER, DRIVER] }
+          example: [CUSTOMER, DRIVER]
+        modes:
+          type: object
+          required: [customer, driver]
+          properties:
+            customer: { type: boolean, example: true }
+            driver: { allOf: [{ $ref: '#/components/schemas/DriverMode' }], nullable: true }
+        customer_rating:
+          type: object
+          required: [rating_count]
+          properties:
+            rating_avg: { type: number, format: double, nullable: true, example: 4.9 }
+            rating_count: { type: integer, example: 37 }
+    DriverMode:
+      type: object
+      required: [status, rating_count]
+      properties:
+        status: { type: string, enum: [ONBOARDING, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, DEACTIVATED], example: APPROVED }
+        rating_avg: { type: number, format: double, nullable: true, example: 4.8 }
+        rating_count: { type: integer, example: 212 }
+        operator_kind: { type: string, enum: [INDIVIDUAL, BUSINESS], example: INDIVIDUAL }
+        business_name: { type: string, nullable: true, example: null }
+    MeUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 120, example: Ishan Fernando }
+        preferred_name: { type: string, nullable: true, maxLength: 60, example: Ishan }
+        email: { type: string, format: email, nullable: true, maxLength: 254, example: ishan.f@mail.com }
+        language: { type: string, enum: [en, si, ta], example: si }
+    DriverApplicationInput:
+      type: object
+      properties:
+        operator_kind: { type: string, enum: [INDIVIDUAL, BUSINESS], default: INDIVIDUAL }
+        business_name: { type: string, nullable: true, maxLength: 120, description: Required for BUSINESS., example: Lanka Travels }
+    Address:
+      type: object
+      required: [id, label_kind, address_text, lat, lng, is_default]
+      properties:
+        id: { type: string, format: uuid }
+        label_kind: { type: string, enum: [HOME, WORK, OTHER], example: HOME }
+        label: { type: string, nullable: true, example: null }
+        address_text: { type: string, example: "12 Flower Road, Colombo 07" }
+        place_id: { type: integer, format: int32, nullable: true, example: 7 }
+        lat: { type: number, format: double, example: 6.9108 }
+        lng: { type: number, format: double, example: 79.8607 }
+        is_default: { type: boolean, example: true }
+    AddressInput:
+      type: object
+      required: [label_kind, address_text, lat, lng]
+      properties:
+        label_kind: { type: string, enum: [HOME, WORK, OTHER], example: HOME }
+        label: { type: string, nullable: true, maxLength: 60, description: Required for OTHER., example: null }
+        address_text: { type: string, minLength: 3, maxLength: 300, example: "12 Flower Road, Colombo 07" }
+        place_id: { type: integer, format: int32, nullable: true, example: 7 }
+        lat: { type: number, format: double, minimum: -90, maximum: 90, example: 6.9108 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180, example: 79.8607 }
+        is_default: { type: boolean, default: false }
+    AddressUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        label: { type: string, nullable: true, maxLength: 60 }
+        address_text: { type: string, minLength: 3, maxLength: 300 }
+        place_id: { type: integer, format: int32, nullable: true }
+        lat: { type: number, format: double, minimum: -90, maximum: 90 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180 }
+        is_default: { type: boolean }
+    EmergencyContact:
+      type: object
+      required: [id, full_name, phone_hint, is_primary]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string, example: Dilani Fernando }
+        relationship: { type: string, nullable: true, example: Sister }
+        phone_hint: { type: string, example: +94 71 ••• 8890 }
+        is_primary: { type: boolean, example: true }
+    EmergencyContactInput:
+      type: object
+      required: [full_name, phone]
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 120, example: Dilani Fernando }
+        relationship: { type: string, nullable: true, maxLength: 40, example: Sister }
+        phone: { $ref: '#/components/schemas/Phone' }
+        is_primary: { type: boolean, default: false }
+    DeletionRequestResult:
+      type: object
+      required: [status, delete_after]
+      properties:
+        status: { type: string, enum: [PENDING_DELETION], example: PENDING_DELETION }
+        delete_after: { type: string, format: date-time, example: '2026-10-01T00:00:00Z' }
+
+    Wallet:
+      type: object
+      required: [balance, status, limits]
+      properties:
+        balance: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [ACTIVE, FROZEN], example: ACTIVE }
+        limits:
+          type: object
+          required: [min_top_up, max_top_up, max_balance]
+          properties:
+            min_top_up: { $ref: '#/components/schemas/Money' }
+            max_top_up: { $ref: '#/components/schemas/Money' }
+            max_balance: { $ref: '#/components/schemas/Money' }
+      example:
+        balance: { amount_cents: 345000, currency: LKR }
+        status: ACTIVE
+        limits:
+          min_top_up: { amount_cents: 10000, currency: LKR }
+          max_top_up: { amount_cents: 5000000, currency: LKR }
+          max_balance: { amount_cents: 10000000, currency: LKR }
+    WalletTransaction:
+      type: object
+      required: [id, type, direction, amount, balance_after, occurred_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [TOP_UP, RIDE_PAYMENT, REFUND, REWARD, ADJUSTMENT], example: RIDE_PAYMENT }
+        direction: { type: string, enum: [CREDIT, DEBIT], example: DEBIT }
+        amount: { $ref: '#/components/schemas/Money' }
+        balance_after: { $ref: '#/components/schemas/Money' }
+        description_key: { type: string, nullable: true, example: wallet.ride_payment }
+        description_params:
+          type: object
+          additionalProperties: { type: string }
+          example: { route: Colombo → Kandy, booking_ref: BK-4M9X2QTA }
+        reference:
+          type: object
+          nullable: true
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [BOOKING, TOP_UP, PAYOUT], example: BOOKING }
+            id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time, example: '2026-09-03T05:12:00Z' }
+    TopUpInput:
+      type: object
+      required: [amount]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+    TopUp:
+      type: object
+      required: [id, status, amount, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, SUCCEEDED, FAILED, EXPIRED], example: PENDING }
+        amount: { $ref: '#/components/schemas/Money' }
+        checkout_url: { type: string, format: uri, nullable: true, description: Open this while PENDING., example: 'http://localhost:8090/fake-checkout/PI-8KD2M4QX' }
+        expires_at: { type: string, format: date-time, nullable: true, example: '2026-09-03T05:22:00Z' }
+        failure_reason: { type: string, nullable: true, example: null }
+        created_at: { type: string, format: date-time, example: '2026-09-03T05:12:00Z' }
+    SavedCard:
+      type: object
+      required: [id, brand, last4, expiry_month, expiry_year, is_default]
+      properties:
+        id: { type: string, format: uuid }
+        brand: { type: string, example: VISA }
+        last4: { type: string, example: '4242' }
+        expiry_month: { type: integer, example: 8 }
+        expiry_year: { type: integer, example: 2029 }
+        is_default: { type: boolean, example: true }
+
+    Conversation:
+      type: object
+      required: [id, context, other_party, status, unread_count]
+      properties:
+        id: { type: string, format: uuid }
+        context:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [BOOKING, RIDE_REQUEST], example: BOOKING }
+            id: { type: string, format: uuid }
+            reference: { type: string, nullable: true, example: BK-4M9X2QTA }
+            title: { type: string, nullable: true, example: Colombo → Kandy · Sep 3 }
+        other_party:
+          type: object
+          required: [display_name, initials, role]
+          properties:
+            display_name: { type: string, example: Nimal Perera }
+            initials: { type: string, example: NP }
+            role: { type: string, enum: [CUSTOMER, DRIVER], example: DRIVER }
+        status: { type: string, enum: [OPEN, CLOSED], example: OPEN }
+        closes_at: { type: string, format: date-time, nullable: true }
+        last_message: { allOf: [{ $ref: '#/components/schemas/ChatMessage' }], nullable: true }
+        unread_count: { type: integer, example: 1 }
+    ChatMessage:
+      type: object
+      required: [id, sender, kind, body, sent_at]
+      properties:
+        id: { type: integer, format: int64, example: 1043 }
+        sender: { type: string, enum: [ME, OTHER, SYSTEM], example: OTHER }
+        kind: { type: string, enum: [TEXT, SYSTEM], example: TEXT }
+        body: { type: string, example: "Perfect, white Toyota HiAce, plate CAB-1234." }
+        client_message_id: { type: string, format: uuid, nullable: true }
+        sent_at: { type: string, format: date-time, example: '2026-09-03T03:44:00Z' }
+    ChatMessageInput:
+      type: object
+      required: [client_message_id, body]
+      properties:
+        client_message_id: { type: string, format: uuid, description: Made once per message; reuse it when resending., example: 2c9a4b6e-8d0f-4a1b-9c3d-5e7f9a1b3c5d }
+        body: { type: string, minLength: 1, maxLength: 2000, example: "Great, I'll be at the main gate." }
+
+    Notification:
+      type: object
+      required: [id, channel, title, body, unread, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [PUSH, SMS, EMAIL, IN_APP], example: PUSH }
+        title: { type: string, example: Booking confirmed }
+        body: { type: string, example: Your seat on Colombo → Kandy (Sep 3) is confirmed. }
+        unread: { type: boolean, example: true }
+        link: { type: string, nullable: true, description: 'App route, e.g. booking/<id>.', example: booking/0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b }
+        created_at: { type: string, format: date-time, example: '2026-09-01T09:30:00Z' }
+    NotificationPreferences:
+      type: object
+      required: [push, sms, email, quiet_hours]
+      properties:
+        push: { type: boolean, example: true }
+        sms: { type: boolean, description: Safety and OTP messages are always sent., example: true }
+        email: { type: boolean, example: false }
+        quiet_hours:
+          type: object
+          nullable: true
+          required: [start, end]
+          properties:
+            start: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', example: '22:00' }
+            end: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', example: '07:00' }
+    PushTokenInput:
+      type: object
+      required: [install_id, provider, token]
+      properties:
+        install_id: { type: string, format: uuid }
+        provider: { type: string, enum: [FCM, APNS], example: FCM }
+        token: { type: string, minLength: 10, maxLength: 4096 }

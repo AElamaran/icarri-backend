@@ -1,0 +1,694 @@
+paths:
+  /v1/customer/home:
+    get:
+      operationId: customerGetHome
+      summary: Customer Home in one call
+      description: |
+        Wallet, the active booking or request, and the latest 5 activity items. If a part is briefly
+        unavailable it is null and named in `degraded`; Home itself still loads. HOME-01, HOME-02, HOME-07.
+      tags: [Customer home]
+      x-stage: L
+      responses:
+        '200':
+          description: Home data.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerHome' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/customer/trips:
+    get:
+      operationId: customerSearchTrips
+      summary: Search posted trips
+      description: |
+        SCHEDULED trips departing at least 15 minutes from now on `date` (Asia/Colombo) between the two
+        places (a place also matches the places inside it), with at least `seats` seats left. Earliest
+        departure first. The caller's own trips are excluded. BOOK-01 to BOOK-03.
+      tags: [Customer trips]
+      x-stage: L
+      parameters:
+        - name: from_place_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, example: 1 }
+        - name: to_place_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, example: 41 }
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date, example: '2026-09-03' }
+        - name: vehicle_type
+          in: query
+          schema: { $ref: '#/components/schemas/VehicleTypeCode' }
+        - name: seats
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 6, default: 1 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Matching trips.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TripListItem' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/trips/{tripId}:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      operationId: customerGetTrip
+      summary: Ride Details
+      tags: [Customer trips]
+      x-stage: L
+      responses:
+        '200':
+          description: The trip.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/customer/trips/{tripId}/seats:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      operationId: customerGetTripSeats
+      summary: Seat map (Select Your Seat)
+      description: Every seat with its state. It never says who took a seat. BOOK-04.
+      tags: [Customer trips]
+      x-stage: L
+      responses:
+        '200':
+          description: The seat map.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeatMap' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/customer/bookings:
+    post:
+      operationId: customerCreateBooking
+      summary: Book seats (Book Seat / Confirm Booking)
+      description: |
+        Send `seat_nos` when the trip has `seat_selection`, otherwise `seat_count`. The booking is
+        CONFIRMED at once; payment happens at the end of the trip. Conflicts: `seat_unavailable`,
+        `insufficient_seats`, `invalid_state` (departed, cancelled or own trip). BOOK-04 to BOOK-10.
+      tags: [Customer bookings]
+      x-stage: L
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookingCreateInput' }
+      responses:
+        '201':
+          description: Booked.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    get:
+      operationId: customerListBookings
+      summary: My bookings
+      description: '`upcoming`: active bookings, soonest first. `past`: completed, cancelled and no-show, newest first.'
+      tags: [Customer bookings]
+      x-stage: L
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [upcoming, past], default: upcoming }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of bookings.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/BookingCard' } }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      operationId: customerGetBooking
+      summary: Booking and Ride Tracking view
+      description: The driver's phone is included only while the booking is active. BOOK-11, BOOK-17.
+      tags: [Customer bookings]
+      x-stage: L
+      responses:
+        '200':
+          description: The booking.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerBooking' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/customer/bookings/{bookingId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      operationId: customerCancelBooking
+      summary: Cancel Ride
+      description: Allowed in CONFIRMED, DRIVER_EN_ROUTE and DRIVER_ARRIVED. Seats are released at once. BOOK-12.
+      tags: [Customer bookings]
+      x-stage: L
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OptionalReasonInput' }
+      responses:
+        '200':
+          description: Cancelled.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerBooking' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/bookings/{bookingId}/pay:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      operationId: customerPayBooking
+      summary: Complete Trip & Pay
+      description: |
+        Allowed when the booking is ONBOARD or COMPLETED and not yet paid. WALLET is charged at once
+        (409 `insufficient_funds` if the balance is short; nothing changes). CASH and BANK_TRANSFER
+        become CASH_DUE until the driver confirms. Paying an ONBOARD booking also completes it.
+        BOOK-13 to BOOK-16, PAY-11.
+      tags: [Customer bookings]
+      x-stage: L
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayInput' }
+      responses:
+        '200':
+          description: Paid, or waiting for the driver to confirm cash.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /v1/customer/bookings/{bookingId}/rating:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      operationId: customerRateDriver
+      summary: Rate the driver
+      description: Once per completed booking, within 7 days. BOOK-18.
+      tags: [Customer bookings]
+      x-stage: L
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RatingInput' }
+      responses:
+        '201':
+          description: Rated.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rating' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/bookings/{bookingId}/sos:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      operationId: customerRaiseSos
+      summary: Raise an SOS during a booking
+      description: Records an alert with the location for the support team. Show `emergency_number` too.
+      tags: [Customer bookings]
+      x-stage: L
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SosInput' }
+      responses:
+        '201':
+          description: Alert raised.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SosAlert' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/ride-requests:
+    post:
+      operationId: customerCreateRideRequest
+      summary: Send Request to Nearby Drivers
+      description: |
+        Searches for up to 10 minutes. One active request per customer (409 `active_request_exists`).
+        Poll the request every 5 seconds while SEARCHING. REQ-01 to REQ-03.
+      tags: [Customer ride requests]
+      x-stage: L
+      x-idempotency: required
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RideRequestInput' }
+      responses:
+        '201':
+          description: Request sent.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerRideRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/customer/ride-requests/{requestId}:
+    parameters:
+      - $ref: '#/components/parameters/RideRequestId'
+    get:
+      operationId: customerGetRideRequest
+      summary: My request card
+      description: Once ACCEPTED it carries the driver, the agreed fare and `booking_id`; follow the booking from then on.
+      tags: [Customer ride requests]
+      x-stage: L
+      responses:
+        '200':
+          description: The request.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerRideRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/customer/ride-requests/{requestId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RideRequestId'
+    post:
+      operationId: customerCancelRideRequest
+      summary: Cancel a request that is still searching
+      description: After acceptance, cancel the booking instead (409 `invalid_state`). REQ-08.
+      tags: [Customer ride requests]
+      x-stage: L
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OptionalReasonInput' }
+      responses:
+        '200':
+          description: Cancelled.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerRideRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  schemas:
+    CustomerHome:
+      example:
+        greeting_name: Ishan
+        wallet: {amount_cents: 345000, currency: LKR}
+        active_booking:
+          id: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b
+          booking_ref: BK-4M9X2QTA
+          status: CONFIRMED
+          trip_kind: SCHEDULED
+          origin: {label: Colombo, place_id: 1, lat: 6.9271, lng: 79.8612}
+          destination: {label: Kandy, place_id: 41, lat: 7.2906, lng: 80.6337}
+          departure_at: '2026-09-03T01:00:00Z'
+          vehicle: {vehicle_type: VAN, display_name: Toyota HiAce}
+          seat_labels: ['6']
+          fare_total: {amount_cents: 85000, currency: LKR}
+          payment: {method: CASH, status: PENDING, paid_at: null}
+        active_ride_request: null
+        recent_activity:
+        - id: 8e1c2d3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f
+          type: BOOKING_CONFIRMED
+          title_key: activity.booking_confirmed
+          title_params: {from: Colombo, to: Kandy, seat: '6', vehicle: Van}
+          subject: {type: BOOKING, id: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b}
+          action: TRACK
+          occurred_at: '2026-09-01T09:30:00Z'
+        - id: 2f3e4d5c-6b7a-4f8e-9d0c-1b2a3f4e5d6c
+          type: WALLET_TOPUP
+          title_key: activity.wallet_topup
+          title_params: {amount: 'Rs. 2,000'}
+          subject: {type: PAYMENT, id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d}
+          action: VIEW_RECEIPT
+          occurred_at: '2026-08-30T14:05:00Z'
+        unread_notification_count: null
+        degraded: []
+      type: object
+      required: [greeting_name, wallet, active_booking, active_ride_request, recent_activity, unread_notification_count, degraded]
+      properties:
+        greeting_name: { type: string, example: Ishan }
+        wallet: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true, description: Wallet balance; null when degraded. }
+        active_booking: { allOf: [{ $ref: '#/components/schemas/BookingCard' }], nullable: true }
+        active_ride_request: { allOf: [{ $ref: '#/components/schemas/CustomerRideRequest' }], nullable: true }
+        recent_activity: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/ActivityItem' } }
+        unread_notification_count: { type: integer, nullable: true, description: Null until the Notifications service exists., example: null }
+        degraded:
+          type: array
+          items: { type: string, enum: [wallet, notifications] }
+          example: []
+
+    TripListItem:
+      example:
+        id: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+        trip_ref: TR-7KQ2MXPA
+        vehicle: {vehicle_type: VAN, display_name: Toyota HiAce}
+        origin: {label: Colombo, place_id: 1, lat: 6.9271, lng: 79.8612}
+        destination: {label: Kandy, place_id: 41, lat: 7.2906, lng: 80.6337}
+        departure_at: '2026-09-03T01:00:00Z'
+        est_arrival_at: '2026-09-03T04:30:00Z'
+        price_per_seat: {amount_cents: 85000, currency: LKR}
+        seats_available: 6
+        seats_total: 15
+        seat_selection: true
+        driver: {user_id: 3b241101-e2bb-4255-8caf-4136c566a962, display_name: Nimal Perera, initials: NP, rating_avg: 4.8, rating_count: 212, verified: true}
+      type: object
+      required: [id, trip_ref, vehicle, origin, destination, departure_at, est_arrival_at, price_per_seat, seats_available, seats_total, seat_selection, driver]
+      properties:
+        id: { type: string, format: uuid, example: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b }
+        trip_ref: { type: string, example: TR-7KQ2MXPA }
+        vehicle:
+          type: object
+          required: [vehicle_type, display_name]
+          properties:
+            vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+            display_name: { type: string, example: Toyota HiAce }
+        origin: { $ref: '#/components/schemas/Location' }
+        destination: { $ref: '#/components/schemas/Location' }
+        departure_at: { type: string, format: date-time, example: '2026-09-03T01:00:00Z' }
+        est_arrival_at: { type: string, format: date-time, example: '2026-09-03T04:30:00Z' }
+        price_per_seat: { $ref: '#/components/schemas/Money' }
+        seats_available: { type: integer, example: 6 }
+        seats_total: { type: integer, example: 15 }
+        seat_selection: { type: boolean, example: true }
+        driver: { $ref: '#/components/schemas/PersonCard' }
+    TripDetail:
+      example:
+        id: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+        trip_ref: TR-7KQ2MXPA
+        vehicle: {vehicle_type: VAN, display_name: Toyota HiAce}
+        origin: {label: Colombo, place_id: 1, lat: 6.9271, lng: 79.8612}
+        destination: {label: Kandy, place_id: 41, lat: 7.2906, lng: 80.6337}
+        departure_at: '2026-09-03T01:00:00Z'
+        est_arrival_at: '2026-09-03T04:30:00Z'
+        price_per_seat: {amount_cents: 85000, currency: LKR}
+        seats_available: 6
+        seats_total: 15
+        seat_selection: true
+        driver: {user_id: 3b241101-e2bb-4255-8caf-4136c566a962, display_name: Nimal Perera, initials: NP, rating_avg: 4.8, rating_count: 212, verified: true}
+        status: SCHEDULED
+        vehicle_plate_no: WP CAB-1234
+        notes: Stops at Kadawatha and Kegalle.
+      allOf:
+        - { $ref: '#/components/schemas/TripListItem' }
+        - type: object
+          required: [status, vehicle_plate_no]
+          properties:
+            status: { $ref: '#/components/schemas/TripStatus' }
+            vehicle_plate_no: { type: string, example: WP CAB-1234 }
+            notes: { type: string, nullable: true, example: Stops at Kadawatha and Kegalle. }
+
+    BookingCreateInput:
+      type: object
+      required: [trip_id]
+      properties:
+        trip_id: { type: string, format: uuid, example: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b }
+        seat_nos:
+          type: array
+          description: Required when the trip has seat selection.
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+          example: [6]
+        seat_count: { type: integer, minimum: 1, maximum: 6, description: Required when the trip has no seat selection., example: 1 }
+        pickup: { allOf: [{ $ref: '#/components/schemas/LocationInput' }], nullable: true }
+        dropoff: { allOf: [{ $ref: '#/components/schemas/LocationInput' }], nullable: true }
+        payment_method: { $ref: '#/components/schemas/PaymentMethodInput' }
+    PayInput:
+      type: object
+      required: [method]
+      properties:
+        method: { $ref: '#/components/schemas/PaymentMethodInput' }
+
+    Fare:
+      type: object
+      required: [price_per_seat, seat_count, subtotal, discount, total]
+      properties:
+        price_per_seat: { $ref: '#/components/schemas/Money' }
+        seat_count: { type: integer, example: 1 }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        discount: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+    PaymentInfo:
+      type: object
+      required: [method, status]
+      properties:
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        paid_at: { type: string, format: date-time, nullable: true, example: null }
+    BookingCard:
+      example:
+        id: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b
+        booking_ref: BK-4M9X2QTA
+        status: CONFIRMED
+        trip_kind: SCHEDULED
+        origin: {label: Colombo, place_id: 1, lat: 6.9271, lng: 79.8612}
+        destination: {label: Kandy, place_id: 41, lat: 7.2906, lng: 80.6337}
+        departure_at: '2026-09-03T01:00:00Z'
+        vehicle: {vehicle_type: VAN, display_name: Toyota HiAce}
+        seat_labels: ['6']
+        fare_total: {amount_cents: 85000, currency: LKR}
+        payment: {method: CASH, status: PENDING, paid_at: null}
+      type: object
+      description: A booking as a card on Home and in lists.
+      required: [id, booking_ref, status, trip_kind, origin, destination, departure_at, vehicle, seat_labels, fare_total, payment]
+      properties:
+        id: { type: string, format: uuid, example: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b }
+        booking_ref: { type: string, example: BK-4M9X2QTA }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        trip_kind: { type: string, enum: [SCHEDULED, ON_DEMAND], example: SCHEDULED }
+        origin: { $ref: '#/components/schemas/Location' }
+        destination: { $ref: '#/components/schemas/Location' }
+        departure_at: { type: string, format: date-time, example: '2026-09-03T01:00:00Z' }
+        vehicle:
+          type: object
+          required: [vehicle_type, display_name]
+          properties:
+            vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+            display_name: { type: string, example: Toyota HiAce }
+        seat_labels: { type: array, items: { type: string }, example: ['6'] }
+        fare_total: { $ref: '#/components/schemas/Money' }
+        payment: { $ref: '#/components/schemas/PaymentInfo' }
+    CustomerBooking:
+      example:
+        id: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b
+        booking_ref: BK-4M9X2QTA
+        status: CONFIRMED
+        trip:
+          id: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+          trip_ref: TR-7KQ2MXPA
+          kind: SCHEDULED
+          status: SCHEDULED
+          origin: {label: Colombo, place_id: 1, lat: 6.9271, lng: 79.8612}
+          destination: {label: Kandy, place_id: 41, lat: 7.2906, lng: 80.6337}
+          departure_at: '2026-09-03T01:00:00Z'
+          est_arrival_at: '2026-09-03T04:30:00Z'
+          vehicle: {vehicle_type: VAN, display_name: Toyota HiAce, plate_no: WP CAB-1234}
+        driver: {user_id: 3b241101-e2bb-4255-8caf-4136c566a962, display_name: Nimal Perera, initials: NP, rating_avg: 4.8, rating_count: 212, verified: true, phone: '+94771112233'}
+        seat_labels: ['6']
+        pickup: null
+        dropoff: null
+        fare:
+          price_per_seat: {amount_cents: 85000, currency: LKR}
+          seat_count: 1
+          subtotal: {amount_cents: 85000, currency: LKR}
+          discount: {amount_cents: 0, currency: LKR}
+          total: {amount_cents: 85000, currency: LKR}
+        payment: {method: CASH, status: PENDING, paid_at: null}
+        conversation_id: 5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f
+        allowed_actions: [CANCEL, SOS, MESSAGE]
+        my_rating: null
+        created_at: '2026-09-01T09:30:00Z'
+        confirmed_at: '2026-09-01T09:30:00Z'
+        completed_at: null
+        cancelled_at: null
+        cancelled_by: null
+        cancel_reason: null
+      type: object
+      required: [id, booking_ref, status, trip, driver, seat_labels, fare, payment, allowed_actions, created_at]
+      properties:
+        id: { type: string, format: uuid, example: 0b7e2d4c-5a6f-4e8d-9c1b-2a3f4e5d6c7b }
+        booking_ref: { type: string, example: BK-4M9X2QTA }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        trip:
+          type: object
+          required: [id, trip_ref, kind, status, origin, destination, departure_at, est_arrival_at, vehicle]
+          properties:
+            id: { type: string, format: uuid, example: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b }
+            trip_ref: { type: string, example: TR-7KQ2MXPA }
+            kind: { type: string, enum: [SCHEDULED, ON_DEMAND], example: SCHEDULED }
+            status: { $ref: '#/components/schemas/TripStatus' }
+            origin: { $ref: '#/components/schemas/Location' }
+            destination: { $ref: '#/components/schemas/Location' }
+            departure_at: { type: string, format: date-time, example: '2026-09-03T01:00:00Z' }
+            est_arrival_at: { type: string, format: date-time, example: '2026-09-03T04:30:00Z' }
+            vehicle: { $ref: '#/components/schemas/VehicleSummary' }
+        driver:
+          allOf:
+            - { $ref: '#/components/schemas/PersonCard' }
+            - type: object
+              properties:
+                phone: { type: string, nullable: true, description: Only while the booking is active., example: '+94771112233' }
+        seat_labels: { type: array, items: { type: string }, example: ['6'] }
+        pickup: { allOf: [{ $ref: '#/components/schemas/Location' }], nullable: true }
+        dropoff: { allOf: [{ $ref: '#/components/schemas/Location' }], nullable: true }
+        fare: { $ref: '#/components/schemas/Fare' }
+        payment: { $ref: '#/components/schemas/PaymentInfo' }
+        conversation_id: { type: string, format: uuid, nullable: true }
+        allowed_actions:
+          type: array
+          description: What the customer may do now; drive the buttons from this.
+          items: { type: string, enum: [CANCEL, PAY, RATE, SOS, MESSAGE] }
+          example: [CANCEL, SOS, MESSAGE]
+        my_rating: { allOf: [{ $ref: '#/components/schemas/Rating' }], nullable: true }
+        created_at: { type: string, format: date-time, example: '2026-09-01T09:30:00Z' }
+        confirmed_at: { type: string, format: date-time, nullable: true, example: '2026-09-01T09:30:00Z' }
+        completed_at: { type: string, format: date-time, nullable: true, example: null }
+        cancelled_at: { type: string, format: date-time, nullable: true, example: null }
+        cancelled_by: { type: string, nullable: true, enum: [CUSTOMER, DRIVER, STAFF, SYSTEM, null], example: null }
+        cancel_reason: { type: string, nullable: true, example: null }
+
+    RideRequestInput:
+      type: object
+      required: [vehicle_type, pickup, dropoff]
+      properties:
+        vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+        pickup: { $ref: '#/components/schemas/LocationInput' }
+        dropoff: { $ref: '#/components/schemas/LocationInput' }
+        passenger_count: { type: integer, minimum: 1, maximum: 80, default: 1 }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Null means as soon as possible; at most 7 days ahead., example: null }
+        offered_fare: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true, description: Optional fare the customer offers. }
+        payment_method: { $ref: '#/components/schemas/PaymentMethodInput' }
+    CustomerRideRequest:
+      example:
+        id: 4c8e1a2b-3d5f-4a6b-9c7d-8e9f0a1b2c3d
+        request_ref: RQ-2H7P4WZK
+        status: SEARCHING
+        vehicle_type: CAR
+        pickup: {label: Colombo 03, place_id: 4, lat: 6.9022, lng: 79.8517}
+        dropoff: {label: Negombo, place_id: 52, lat: 7.2083, lng: 79.8358}
+        passenger_count: 1
+        scheduled_for: null
+        offered_fare: null
+        agreed_fare: null
+        payment_method: CASH
+        expires_at: '2026-09-03T03:40:00Z'
+        driver: null
+        booking_id: null
+        created_at: '2026-09-03T03:30:00Z'
+      type: object
+      required: [id, request_ref, status, vehicle_type, pickup, dropoff, passenger_count, payment_method, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid, example: 4c8e1a2b-3d5f-4a6b-9c7d-8e9f0a1b2c3d }
+        request_ref: { type: string, example: RQ-2H7P4WZK }
+        status: { $ref: '#/components/schemas/RideRequestStatus' }
+        vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+        pickup: { $ref: '#/components/schemas/Location' }
+        dropoff: { $ref: '#/components/schemas/Location' }
+        passenger_count: { type: integer, example: 1 }
+        scheduled_for: { type: string, format: date-time, nullable: true, example: null }
+        offered_fare: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        agreed_fare: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        payment_method: { $ref: '#/components/schemas/PaymentMethod' }
+        expires_at: { type: string, format: date-time, example: '2026-09-03T03:40:00Z' }
+        driver:
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/PersonCard' }
+            - type: object
+              required: [vehicle]
+              properties:
+                vehicle: { $ref: '#/components/schemas/VehicleSummary' }
+        booking_id: { type: string, format: uuid, nullable: true, description: Set when ACCEPTED. }
+        created_at: { type: string, format: date-time, example: '2026-09-03T03:30:00Z' }

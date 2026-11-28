@@ -1,0 +1,108 @@
+paths:
+  /v1/ref/places:
+    get:
+      operationId: refListPlaces
+      summary: Find places for From / To and pickup inputs
+      description: Autocomplete over towns, suburbs, transit hubs and landmarks, matching Sinhala, Tamil and English names. Most popular first.
+      tags: [Reference]
+      security: []
+      x-stage: L
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 60, example: Kan }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Matching places.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Place' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/ref/vehicle-types:
+    get:
+      operationId: refListVehicleTypes
+      summary: Vehicle types for filters, requests and vehicle registration
+      tags: [Reference]
+      security: []
+      x-stage: L
+      responses:
+        '200':
+          description: Active vehicle types in display order.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/VehicleType' }
+
+  /v1/ref/legal-documents:
+    get:
+      operationId: refListLegalDocuments
+      summary: Current Terms of Service and Privacy Policy
+      tags: [Reference]
+      security: []
+      x-stage: L
+      responses:
+        '200':
+          description: The versions in force.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/LegalDocument' }
+
+components:
+  schemas:
+    Place:
+      type: object
+      required: [id, name, kind, lat, lng]
+      properties:
+        id: { type: integer, format: int32, example: 41 }
+        name: { type: string, example: Kandy }
+        name_si: { type: string, nullable: true, example: මහනුවර }
+        name_ta: { type: string, nullable: true, example: கண்டி }
+        kind: { type: string, enum: [PROVINCE, DISTRICT, CITY, TOWN, SUBURB, TRANSIT_HUB, LANDMARK], example: CITY }
+        parent_name: { type: string, nullable: true, description: "District or province, to tell same-named places apart.", example: Central Province }
+        lat: { type: number, format: double, example: 7.2906 }
+        lng: { type: number, format: double, example: 80.6337 }
+    VehicleType:
+      type: object
+      required: [code, name, default_capacity, max_capacity, seat_selection]
+      properties:
+        code: { $ref: '#/components/schemas/VehicleTypeCode' }
+        name: { type: string, example: Van }
+        name_si: { type: string, example: වෑන් }
+        name_ta: { type: string, example: வேன் }
+        default_capacity: { type: integer, example: 14 }
+        max_capacity: { type: integer, example: 15 }
+        seat_selection: { type: boolean, description: True when customers pick a seat on a seat map., example: true }
+    LegalDocument:
+      type: object
+      required: [document_type, version, url, effective_from]
+      properties:
+        document_type: { type: string, enum: [TERMS, PRIVACY], example: TERMS }
+        version: { type: string, example: '2026-09-01' }
+        url: { type: string, format: uri, example: 'https://icarri.lk/legal/terms/2026-09-01' }
+        effective_from: { type: string, format: date, example: '2026-09-01' }

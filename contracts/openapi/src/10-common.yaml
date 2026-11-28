@@ -1,0 +1,397 @@
+components:
+  securitySchemes:
+    userBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from /v1/auth/otp/verify or /v1/auth/token/refresh (audience `app`, 15 minutes).
+    staffBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Staff access token from /v1/admin/auth/otp/verify (audience `admin`, 10 minutes). Never accepted outside /v1/admin.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A UUID made once per user action and reused on every retry of that action.
+      schema: { type: string, format: uuid, example: 8f14e45f-ceea-4e3a-9b8e-2a1c3d4e5f60 }
+    Limit:
+      name: limit
+      in: query
+      description: Page size.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` from the previous page.
+      schema: { type: string, maxLength: 200 }
+    TripId:
+      name: tripId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RideRequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VehicleId:
+      name: vehicleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AddressId:
+      name: addressId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ContactId:
+      name: contactId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TopUpId:
+      name: topUpId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PayoutId:
+      name: payoutId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AlertId:
+      name: alertId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PlaceId:
+      name: placeId
+      in: path
+      required: true
+      schema: { type: integer, format: int32, minimum: 1 }
+    VehicleTypeCodePath:
+      name: code
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/VehicleTypeCode' }
+
+  headers:
+    XRequestId:
+      description: Id of this request in the server logs and traces. Include it in bug reports.
+      schema: { type: string, example: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    RetryAfter:
+      description: Seconds to wait before trying again.
+      schema: { type: integer, example: 120 }
+
+  responses:
+    BadRequest:
+      description: The request body isn't valid JSON or has the wrong content type.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: The request body is not valid JSON., status: 400, code: bad_request, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    Unauthenticated:
+      description: No valid access token. Refresh the token; if that fails, sign in again.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Please sign in again., status: 401, code: unauthenticated, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    Forbidden:
+      description: Signed in, but not allowed (`forbidden`, `driver_not_approved`, `account_suspended`).
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Your driver profile is not approved yet., status: 403, code: driver_not_approved, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    NotFound:
+      description: It doesn't exist, or it isn't yours.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Not found., status: 404, code: not_found, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    Conflict:
+      description: The request is valid but the current state doesn't allow it. See `code`.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: That seat was just taken. Please choose another., status: 409, code: seat_unavailable, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    ValidationFailed:
+      description: One or more fields are invalid; `errors` lists them.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: about:blank
+            title: Some fields need fixing.
+            status: 422
+            code: validation_failed
+            request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60
+            errors:
+              - { field: phone, code: pattern, message: Enter a Sri Lankan mobile number such as +94771234567. }
+    RateLimited:
+      description: Too many requests. Wait for `Retry-After` seconds.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Too many attempts. Please try again later., status: 429, code: rate_limited, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+    ServiceUnavailable:
+      description: A service this needs is briefly unavailable. Safe to retry with the same Idempotency-Key.
+      headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: about:blank, title: Payments are briefly unavailable. Please try again., status: 503, code: service_unavailable, request_id: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+
+  schemas:
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
+        session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+        validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
+        seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
+        active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
+        payout_below_minimum, payout_above_available, payout_account_unverified,
+        second_approver_required, otp_invalid, otp_attempts_exceeded, rate_limited,
+        service_unavailable, internal. New codes may be added; treat unknown ones by status.
+      required: [type, title, status, code, request_id]
+      properties:
+        type: { type: string, example: about:blank }
+        title: { type: string, description: Short message safe to show to the user., example: That seat was just taken. Please choose another. }
+        status: { type: integer, example: 409 }
+        code: { type: string, example: seat_unavailable }
+        detail: { type: string, nullable: true, example: Seat 6 is no longer available on trip TR-7KQ2MXPA. }
+        request_id: { type: string, example: 7f3c9a2e5b1d4c8e9f0a1b2c3d4e5f60 }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field: { type: string, description: JSON path of the field., example: "seat_nos[0]" }
+        code: { type: string, example: required }
+        message: { type: string, example: Choose at least one seat. }
+
+    Money:
+      type: object
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, format: int64, description: Integer cents. Rs. 850.00 is 85000., example: 85000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', example: LKR }
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, format: double, minimum: -90, maximum: 90, example: 6.9271 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180, example: 79.8612 }
+    Location:
+      type: object
+      required: [label, lat, lng]
+      properties:
+        label: { type: string, example: Colombo Fort }
+        place_id: { type: integer, format: int32, nullable: true, example: 12 }
+        lat: { type: number, format: double, example: 6.9344 }
+        lng: { type: number, format: double, example: 79.8428 }
+    LocationInput:
+      type: object
+      required: [label, lat, lng]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 200, example: Colombo Fort }
+        place_id: { type: integer, format: int32, nullable: true, description: From /v1/ref/places when the user picked a known place., example: 12 }
+        lat: { type: number, format: double, minimum: -90, maximum: 90, example: 6.9344 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180, example: 79.8428 }
+
+    VehicleTypeCode:
+      type: string
+      enum: [BIKE, THREE_WHEELER, CAR, VAN, BUS]
+      example: VAN
+    PaymentMethod:
+      type: string
+      description: CARD appears once card payments land (S-card).
+      enum: [WALLET, CASH, BANK_TRANSFER, CARD]
+      example: WALLET
+    PaymentMethodInput:
+      type: string
+      enum: [WALLET, CASH, BANK_TRANSFER]
+      example: WALLET
+    PaymentStatus:
+      type: string
+      enum: [PENDING, PAID, CASH_DUE, CASH_COLLECTED, FAILED, REFUND_PENDING, REFUNDED]
+      example: PENDING
+    BookingStatus:
+      type: string
+      description: 'CONFIRMED (Confirmed) → DRIVER_EN_ROUTE (On the way) → DRIVER_ARRIVED (Arrived) → ONBOARD → COMPLETED; or CANCELLED, NO_SHOW. HELD and EXPIRED are reserved for prepaid bookings.'
+      enum: [HELD, CONFIRMED, DRIVER_EN_ROUTE, DRIVER_ARRIVED, ONBOARD, COMPLETED, CANCELLED, EXPIRED, NO_SHOW]
+      example: CONFIRMED
+    TripStatus:
+      type: string
+      enum: [SCHEDULED, BOARDING, IN_PROGRESS, COMPLETED, CANCELLED]
+      example: SCHEDULED
+    RideRequestStatus:
+      type: string
+      enum: [SEARCHING, ACCEPTED, NO_DRIVER_FOUND, CANCELLED, EXPIRED]
+      example: SEARCHING
+
+    PersonCard:
+      type: object
+      description: How a customer or driver appears to the other party.
+      required: [user_id, display_name, initials, rating_count, verified]
+      properties:
+        user_id: { type: string, format: uuid, example: 3b241101-e2bb-4255-8caf-4136c566a962 }
+        display_name: { type: string, example: Nimal Perera }
+        initials: { type: string, example: NP }
+        rating_avg: { type: number, format: double, nullable: true, minimum: 1, maximum: 5, example: 4.8 }
+        rating_count: { type: integer, example: 212 }
+        verified: { type: boolean, description: Approved driver with verified identity., example: true }
+    VehicleSummary:
+      type: object
+      required: [vehicle_type, display_name, plate_no]
+      properties:
+        vehicle_type: { $ref: '#/components/schemas/VehicleTypeCode' }
+        display_name: { type: string, example: Toyota HiAce }
+        plate_no: { type: string, example: WP CAB-1234 }
+
+    RatingInput:
+      type: object
+      required: [stars]
+      properties:
+        stars: { type: integer, minimum: 1, maximum: 5, example: 5 }
+        comment: { type: string, nullable: true, maxLength: 1000, example: On time and very friendly. }
+    Rating:
+      type: object
+      required: [id, stars, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        stars: { type: integer, minimum: 1, maximum: 5, example: 5 }
+        comment: { type: string, nullable: true, example: On time and very friendly. }
+        created_at: { type: string, format: date-time, example: '2026-09-03T05:10:00Z' }
+    ReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500, example: Vehicle breakdown. }
+    OptionalReasonInput:
+      type: object
+      properties:
+        reason: { type: string, nullable: true, maxLength: 500, example: Plans changed. }
+    SosInput:
+      type: object
+      properties:
+        location: { allOf: [{ $ref: '#/components/schemas/GeoPoint' }], nullable: true }
+        note: { type: string, nullable: true, maxLength: 500, example: The driver is driving dangerously. }
+    SosAlert:
+      type: object
+      required: [id, booking_id, status, created_at, emergency_number]
+      properties:
+        id: { type: string, format: uuid }
+        booking_id: { type: string, format: uuid }
+        status: { type: string, enum: [OPEN, ACKNOWLEDGED, RESOLVED, FALSE_ALARM], example: OPEN }
+        created_at: { type: string, format: date-time, example: '2026-09-03T02:15:00Z' }
+        emergency_number: { type: string, description: Police emergency number to show alongside., example: '119' }
+
+    SeatState:
+      type: string
+      enum: [AVAILABLE, TAKEN, UNAVAILABLE]
+      example: AVAILABLE
+    Seat:
+      type: object
+      required: [seat_no, label, row, col, state]
+      properties:
+        seat_no: { type: integer, example: 6 }
+        label: { type: string, example: '6' }
+        row: { type: integer, description: "Grid row; 1 is nearest the driver.", example: 2 }
+        col: { type: integer, example: 3 }
+        state: { $ref: '#/components/schemas/SeatState' }
+    SeatMap:
+      example:
+        trip_id: 6a1f9c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+        rows: 5
+        cols: 3
+        seats:
+        - {seat_no: 1, label: '1', row: 1, col: 1, state: TAKEN}
+        - {seat_no: 2, label: '2', row: 1, col: 2, state: TAKEN}
+        - {seat_no: 3, label: '3', row: 1, col: 3, state: TAKEN}
+        - {seat_no: 4, label: '4', row: 2, col: 1, state: TAKEN}
+        - {seat_no: 5, label: '5', row: 2, col: 2, state: TAKEN}
+        - {seat_no: 6, label: '6', row: 2, col: 3, state: AVAILABLE}
+        - {seat_no: 7, label: '7', row: 3, col: 1, state: TAKEN}
+        - {seat_no: 8, label: '8', row: 3, col: 2, state: TAKEN}
+        - {seat_no: 9, label: '9', row: 3, col: 3, state: TAKEN}
+        - {seat_no: 10, label: '10', row: 4, col: 1, state: TAKEN}
+        - {seat_no: 11, label: '11', row: 4, col: 2, state: AVAILABLE}
+        - {seat_no: 12, label: '12', row: 4, col: 3, state: AVAILABLE}
+        - {seat_no: 13, label: '13', row: 5, col: 1, state: AVAILABLE}
+        - {seat_no: 14, label: '14', row: 5, col: 2, state: AVAILABLE}
+        - {seat_no: 15, label: '15', row: 5, col: 3, state: AVAILABLE}
+      type: object
+      required: [trip_id, rows, cols, seats]
+      properties:
+        trip_id: { type: string, format: uuid }
+        rows: { type: integer, example: 5 }
+        cols: { type: integer, example: 4 }
+        seats:
+          type: array
+          items: { $ref: '#/components/schemas/Seat' }
+
+    ActivityItem:
+      type: object
+      required: [id, type, title_key, title_params, subject, occurred_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, description: 'BOOKING_CONFIRMED, RIDE_ACCEPTED, TRIP_COMPLETED, PAYMENT_RECEIVED, ...', example: BOOKING_CONFIRMED }
+        title_key: { type: string, description: Translation key; the app renders it in si / ta / en., example: activity.booking_confirmed }
+        title_params:
+          type: object
+          additionalProperties: { type: string }
+          example: { from: Colombo, to: Kandy, seat: '6', vehicle: Van }
+        subject:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [BOOKING, TRIP, RIDE_REQUEST, PAYMENT], example: BOOKING }
+            id: { type: string, format: uuid }
+        action: { type: string, nullable: true, enum: [TRACK, VIEW, VIEW_RECEIPT, RATE, PAY, null], example: TRACK }
+        occurred_at: { type: string, format: date-time, example: '2026-09-01T09:30:00Z' }
