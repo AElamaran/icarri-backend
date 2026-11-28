@@ -78,6 +78,7 @@ var Binaries = map[string][]string{
 	"payments":      {"payments"},
 	"notifications": {"notifications"},
 	"realtime":      {"realtime"},
+	"devdb":         {}, // local database tool: platform only
 }
 
 // unit is the top-level owner of a package path relative to the Go module

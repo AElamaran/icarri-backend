@@ -15,7 +15,19 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -36,5 +48,7 @@ jobs:
           go generate ./...
           git diff --exit-code || (echo "Run 'go generate ./...' and commit the result." && exit 1)
 
-      - name: Unit, contract and architecture tests
+      - name: Unit, contract, architecture, database and repository tests
+        env:
+          TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
         run: go test ./... -race -count=1

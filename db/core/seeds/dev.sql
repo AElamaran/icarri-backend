@@ -9,9 +9,10 @@
 --   * Chat, notifications, saved addresses and emergency contact for Ishan.
 -- The payments seed (payments/seeds/dev.sql) uses the same ids.
 --
--- Encrypted columns (*_enc) hold placeholders and blind indexes (*_bidx) are
--- plain SHA-256, because the backend crypto package does not exist yet. Replace
--- this file with the Go seeder once it does.
+-- Encrypted columns (*_enc) hold 'dev:<plaintext>' placeholders and blind indexes
+-- (*_bidx) plain SHA-256. `go run ./cmd/devdb reset` loads this file and then
+-- re-keys every placeholder with the real encryption and index keys from .env,
+-- so seeded users can sign in. Loaded with psql alone, nobody can sign in.
 --
 -- Apply after migrations:  psql "$CORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f core/seeds/dev.sql
 
@@ -41,11 +42,11 @@ SELECT ('11111111-0000-4000-8000-0000000001' || lpad(i::text, 2, '0'))::uuid,
   FROM generate_series(1, 12) AS i;
 
 INSERT INTO identity.users (id, phone_enc, phone_bidx, phone_hint, phone_verified_at, preferred_locale)
-SELECT id, '\x00'::bytea, sha256(convert_to(phone, 'UTF8')),
+SELECT id, convert_to('dev:' || phone, 'UTF8'), sha256(convert_to(phone, 'UTF8')),
        format('%s %s ••• %s', substr(phone, 1, 3), substr(phone, 4, 2), right(phone, 4)), now(), 'en'
   FROM dev_people;
 UPDATE identity.users
-   SET email_enc = '\x00', email_bidx = sha256(convert_to('ishan.f@mail.com', 'UTF8')), email_hint = 'ish•••@mail.com', email_verified_at = now()
+   SET email_enc = convert_to('dev:ishan.f@mail.com', 'UTF8'), email_bidx = sha256(convert_to('ishan.f@mail.com', 'UTF8')), email_hint = 'ish•••@mail.com', email_verified_at = now()
  WHERE id = '11111111-0000-4000-8000-000000000001';
 
 INSERT INTO identity.user_roles (user_id, role_code)
@@ -77,7 +78,8 @@ SELECT id, 'APPROVED',
   FROM dev_people WHERE is_driver;
 INSERT INTO profile.driver_documents (driver_user_id, document_type_code, document_number_enc, document_number_bidx, document_number_hint,
                                       issued_on, expires_on, status, reviewed_at, reviewed_by_user_id)
-SELECT p.id, d.code, '\x00', sha256(convert_to(d.code || ':' || p.id::text, 'UTF8')),
+SELECT p.id, d.code, convert_to('dev:' || CASE d.code WHEN 'NIC' THEN '1990' || right(p.id::text, 5) || '789V' ELSE 'B' || right(p.id::text, 5) || '4477' END, 'UTF8'),
+       sha256(convert_to(d.code || ':' || p.id::text, 'UTF8')),
        CASE d.code WHEN 'NIC' THEN '••••••789V' ELSE '••••4477' END,
        current_date - 700, CASE WHEN d.code = 'DRIVING_LICENCE' THEN current_date + 1100 END,
        'APPROVED', now(), '11111111-0000-4000-8000-000000000099'
@@ -231,7 +233,7 @@ INSERT INTO profile.saved_addresses (user_id, label_kind, address_text, place_id
  ('11111111-0000-4000-8000-000000000001', 'HOME', 'No. 12, Flower Road, Colombo 07', (SELECT id FROM ref.places WHERE slug = 'colombo-07'), 'SRID=4326;POINT(79.8625 6.9105)', true),
  ('11111111-0000-4000-8000-000000000001', 'WORK', 'World Trade Center, Colombo Fort', (SELECT id FROM ref.places WHERE slug = 'colombo-fort'), 'SRID=4326;POINT(79.8437 6.9333)', false);
 INSERT INTO profile.emergency_contacts (user_id, full_name, relationship, phone_enc, phone_bidx, phone_hint, is_primary) VALUES
- ('11111111-0000-4000-8000-000000000001', 'Dilani Fernando', 'Sister', '\x00', sha256(convert_to('+94771239876', 'UTF8')), '+94 77 ••• 9876', true);
+ ('11111111-0000-4000-8000-000000000001', 'Dilani Fernando', 'Sister', convert_to('dev:+94771239876', 'UTF8'), sha256(convert_to('+94771239876', 'UTF8')), '+94 77 ••• 9876', true);
 
 INSERT INTO chat.conversations (id, context_type, context_id, closes_at) VALUES
  ('37000000-0000-4000-8000-000000000001', 'BOOKING', '34000000-0000-4000-8000-000000000006', date_trunc('day', now()) + interval '2 days 05:00');

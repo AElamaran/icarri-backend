@@ -50,12 +50,15 @@ go vet ./... && go test ./...      # unit, contract and architecture tests (data
 docker compose up -d               # PostgreSQL + PostGIS and Redis
 ```
 
-Create and seed the databases as in [db/README.md](db/README.md), then run the Core API:
+Then build the local databases and run the Core API:
 
 ```bash
 cp .env.example .env               # local settings with public development keys
+go run ./cmd/devdb reset           # create, migrate and seed both databases (local only)
 go run ./cmd/core-api              # http://localhost:8080/healthz and /readyz
 ```
+
+Sign in as Ishan (+94771234567, customer) or Nimal (+94771230002, driver) with code 1234.
 
 After changing the contract: `go generate ./...` bundles it and regenerates the Go types.
 

@@ -31,7 +31,7 @@ INSERT INTO payments.saved_payment_methods (id, user_id, token_enc, brand, last4
 
 INSERT INTO payments.payout_accounts (id, user_id, bank_code, branch_code, account_holder_name, account_number_enc, account_number_bidx,
                                       account_number_hint, status, is_default, verified_at, payouts_allowed_after) VALUES
- ('54000000-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000002', '7010', '001', 'N Perera', '\x00',
+ ('54000000-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000002', '7010', '001', 'N Perera', convert_to('dev:8001234561234', 'UTF8'),
   sha256(convert_to('nimal-boc-001', 'UTF8')), '••••1234', 'VERIFIED', true, now() - interval '30 days', now() - interval '28 days');
 
 DO $$

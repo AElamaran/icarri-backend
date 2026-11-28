@@ -17,8 +17,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"os"
-	"path/filepath"
-	"sort"
+	"path"
 	"strings"
 	"sync"
 	"testing"
@@ -26,45 +25,55 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/icarri/icarri-backend/db/dbtool"
 )
 
-var databases = []string{"core", "payments"}
+var databases = []string{dbtool.Core, dbtool.Payments}
 
 func TestMigrationsAndRules(t *testing.T) {
 	admin := adminURL(t)
-	for _, db := range databases {
-		t.Run(db, func(t *testing.T) {
+	for _, database := range databases {
+		t.Run(database, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
 
-			conn, log := freshDatabase(ctx, t, admin, "msr_"+db+"_test")
-			migrate(ctx, t, conn, db)
-			for _, f := range sqlFiles(t, filepath.Join(db, "tests")) {
-				if _, err := execFile(ctx, conn, f); err != nil {
-					t.Fatalf("%s: %v", filepath.Base(f), err)
+			conn, log := freshDatabase(ctx, t, admin, "msr_"+database+"_test")
+			if err := dbtool.Migrate(ctx, conn, database); err != nil {
+				t.Fatal(err)
+			}
+			tests, err := dbtool.List(database + "/tests")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range tests {
+				if _, err := dbtool.Exec(ctx, conn, f); err != nil {
+					t.Fatalf("%s: %v", path.Base(f), err)
 				}
 				for _, m := range log.take() {
 					t.Log(m)
 				}
 			}
-			assertIntegrity(ctx, t, conn, db)
+			assertIntegrity(ctx, t, conn, database)
 		})
 	}
 }
 
 func TestDevSeed(t *testing.T) {
 	admin := adminURL(t)
-	for _, db := range databases {
-		t.Run(db, func(t *testing.T) {
+	for _, database := range databases {
+		t.Run(database, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
 
-			conn, _ := freshDatabase(ctx, t, admin, "msr_"+db+"_seed")
-			migrate(ctx, t, conn, db)
-			if _, err := execFile(ctx, conn, filepath.Join(db, "seeds", "dev.sql")); err != nil {
+			conn, _ := freshDatabase(ctx, t, admin, "msr_"+database+"_seed")
+			if err := dbtool.Migrate(ctx, conn, database); err != nil {
+				t.Fatal(err)
+			}
+			if err := dbtool.Seed(ctx, conn, database); err != nil {
 				t.Fatalf("dev seed: %v", err)
 			}
-			assertIntegrity(ctx, t, conn, db)
+			assertIntegrity(ctx, t, conn, database)
 		})
 	}
 }
@@ -107,35 +116,16 @@ func freshDatabase(ctx context.Context, t *testing.T, admin, prefix string) (*pg
 		t.Fatal(err)
 	}
 	name := prefix + "_" + hex.EncodeToString(suffix)
-
-	ac, err := pgx.Connect(ctx, admin)
-	if err != nil {
-		t.Fatalf("connect as admin: %v", err)
-	}
-	defer ac.Close(ctx)
-	if _, err := ac.Exec(ctx, "CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0"); err != nil {
+	if err := dbtool.Create(ctx, admin, name); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() {
-		c, err := pgx.Connect(context.Background(), admin)
-		if err != nil {
-			t.Logf("drop %s: %v", name, err)
-			return
-		}
-		defer c.Close(context.Background())
-		if _, err := c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		if err := dbtool.Drop(context.Background(), admin, name); err != nil {
 			t.Logf("drop %s: %v", name, err)
 		}
 	})
-
-	cfg, err := pgx.ParseConfig(admin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Database = name
 	log := &noticeLog{}
-	cfg.OnNotice = log.add
-	conn, err := pgx.ConnectConfig(ctx, cfg)
+	conn, err := dbtool.Connect(ctx, admin, name, log.add)
 	if err != nil {
 		t.Fatalf("connect to %s: %v", name, err)
 	}
@@ -143,29 +133,14 @@ func freshDatabase(ctx context.Context, t *testing.T, admin, prefix string) (*pg
 	return conn, log
 }
 
-// migrate applies <db>/migrations/*.sql in version order, one file at a time,
-// as Atlas does.
-func migrate(ctx context.Context, t *testing.T, conn *pgx.Conn, db string) {
-	t.Helper()
-	files := sqlFiles(t, filepath.Join(db, "migrations"))
-	if len(files) == 0 {
-		t.Fatalf("no migrations in %s/migrations", db)
-	}
-	for _, f := range files {
-		if _, err := execFile(ctx, conn, f); err != nil {
-			t.Fatalf("migration %s: %v", filepath.Base(f), err)
-		}
-	}
-}
-
 // assertIntegrity runs the nightly checks. Each check returns only the rows
 // that break a rule, so any row is a failure.
-func assertIntegrity(ctx context.Context, t *testing.T, conn *pgx.Conn, db string) {
+func assertIntegrity(ctx context.Context, t *testing.T, conn *pgx.Conn, database string) {
 	t.Helper()
 	if _, err := conn.Exec(ctx, "RESET ROLE"); err != nil {
 		t.Fatal(err)
 	}
-	results, err := execFile(ctx, conn, filepath.Join(db, "checks", "integrity.sql"))
+	results, err := dbtool.Exec(ctx, conn, database+"/checks/integrity.sql")
 	if err != nil {
 		t.Fatalf("integrity checks: %v", err)
 	}
@@ -178,24 +153,4 @@ func assertIntegrity(ctx context.Context, t *testing.T, conn *pgx.Conn, db strin
 			t.Errorf("integrity violation: %s", strings.Join(cols, " | "))
 		}
 	}
-}
-
-// execFile runs every statement in a file with the simple query protocol,
-// the way psql and Atlas do, and stops at the first error.
-func execFile(ctx context.Context, conn *pgx.Conn, path string) ([]*pgconn.Result, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return conn.PgConn().Exec(ctx, string(b)).ReadAll()
-}
-
-func sqlFiles(t *testing.T, dir string) []string {
-	t.Helper()
-	files, err := filepath.Glob(filepath.Join(dir, "*.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sort.Strings(files)
-	return files
 }

@@ -19,21 +19,10 @@ permissions:
   contents: read
 
 jobs:
+  # The database and repository tests run in backend.yml; this job only keeps atlas.sum honest.
   migrations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -51,8 +40,3 @@ jobs:
           atlas migrate hash --dir file://payments/migrations
           git diff --exit-code -- core/migrations/atlas.sum payments/migrations/atlas.sum
 
-      - name: Build both databases, run the rule tests, seed, integrity checks
-        working-directory: .
-        env:
-          TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
-        run: go test ./db/... -count=1 -v

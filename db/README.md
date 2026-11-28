@@ -21,24 +21,18 @@ db/
 
 ## Run it locally
 
-Needs Docker Desktop, the [Atlas CLI](https://atlasgo.io/getting-started) and `psql`.
+Needs Docker Desktop. From the repository root:
 
 ```bash
-docker compose up -d
+docker compose up -d               # PostgreSQL 16 + PostGIS and Redis
+cp .env.example .env               # once; local settings and public development keys
+go run ./cmd/devdb reset           # recreate msr_core and msr_payments, migrate, seed, re-key
 ```
 
-```bash
-cd db
-export CORE_DATABASE_URL="postgres://postgres:postgres@localhost:5432/msr_core?sslmode=disable"
-export PAYMENTS_DATABASE_URL="postgres://postgres:postgres@localhost:5432/msr_payments?sslmode=disable"
-atlas migrate apply --env core
-atlas migrate apply --env payments
-psql "$CORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f core/seeds/dev.sql
-psql "$PAYMENTS_DATABASE_URL" -v ON_ERROR_STOP=1 -f payments/seeds/dev.sql
-```
-
-On Windows PowerShell set the variables with `$env:CORE_DATABASE_URL = "postgres://…"`.
-All values for local use are in [.env.example](../.env.example).
+`devdb reset` refuses to run unless `APP_ENV=local` and the database is on this machine. It loads
+the dev seeds and then replaces their `dev:` placeholders with real encrypted values, blind indexes
+and hints made with the keys in `.env`, so seeded users can sign in (Ishan +94771234567, Nimal
++94771230002, code 1234). Production applies migrations with Atlas from the deploy pipeline.
 
 ## Test it
 
