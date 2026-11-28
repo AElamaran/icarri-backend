@@ -40,7 +40,7 @@ stays small.
 ## Saving tokens without losing quality
 
 - **Don't let Claude read large or generated files whole:** `docs/product/prototype.html` (1.2 MB),
-  `docs/database/erd.html`, generated Go code (`*.gen.go`, `internal/*/internal/store/*.sql.go`) and
+  `docs/database/erd.html`, generated Go code (`*.gen.go`) and
   lock files. Search them, or read the spec, contract or migration they come from.
 - **Paste the relevant 20 lines of a log, not 2,000.** Better: give the `request_id` and let Claude search.
 - **Keep CLAUDE.md short.** A rule that applies to one folder goes in that folder's CLAUDE.md, and a

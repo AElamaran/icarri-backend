@@ -11,7 +11,10 @@ The apps live in two other repositories: **icarri-web** (user web app + admin po
    The Core API is one Go program made of modules in `internal/<module>`. Payments & Wallet,
    Notifications and Realtime & Tracking are separate programs. `internal/archtest` enforces the
    import rules; if it fails, fix the design, never the test.
-2. **A module owns its tables.** Only the module's own `internal/store` package queries its schema.
+2. **A module owns its tables, and is layered.** `internal/<module>/` holds `module.go` (wiring and
+   the public API other modules use), `handler/` (HTTP), `service/` (business rules; declares the
+   repository interface it needs) and `internal/repository/` (SQL; only this module can import it).
+   Handlers never touch repositories; other modules use only `module.go`. `internal/archtest` enforces it.
    There are no foreign keys across modules; cross-module ids are marked `-- ref:` in the SQL.
 3. **Money lives only in the payments database** ([ADR 0002](docs/adr/0002-postgresql-and-separate-payments-database.md)).
    The Core API asks Payments over connect-go and never stores balances. Amounts are `bigint` cents
@@ -56,7 +59,7 @@ The apps live in two other repositories: **icarri-web** (user web app + admin po
 
 - Start from the spec (`docs/specs/`), the contract (`contracts/`) and the module's `doc.go`, not the code base.
 - Never read whole: `docs/product/prototype.html` (1.2 MB, search it), `docs/database/erd.html`,
-  generated code (`*.gen.go`, `internal/*/internal/store/*.sql.go`), `go.sum`.
+  generated code (`*.gen.go`, such as `internal/platform/api/types.gen.go`), `go.sum`.
 - Skills hold the procedures: `spec-feature`, `contract-change`, `api-endpoint`, `db-migration`,
   `debug-issue`, `review-checklist`. More in [docs/engineering/working-with-claude-code.md](docs/engineering/working-with-claude-code.md).
 
@@ -86,4 +89,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: Core API foundation in `internal/platform` (config, logx, problem, reqctx, authn, pii, db,
   httpx with contract validation, idempotency) and `cmd/core-api` with the role-based route groups.
   Modules implement `Register(g Groups)`; `cmd/core-api/server_test.go` lists what is left.
-- Next: identity (sign-in with OTP bypass, sessions), then profile, Payments service, trips, admin.
+- Done: identity (sign-in with OTP bypass, sessions, refresh rotation, logout, staff sign-in) and
+  profile (`/v1/me`, name completion, driver application), with service tests and an end-to-end
+  HTTP test that checks every response against the contract.
+- Next: local database tool (create, migrate, seed with real encryption keys), then fleet and driver
+  onboarding, Payments service, trips, admin.

@@ -31,9 +31,10 @@ Read the caller's id from the session, never from the request body.
 
 ```
 internal/<module>/
-├── http.go          handler: decode → validate → call service → encode; no SQL here
-├── service.go       business rules and transactions
-└── internal/store/  sqlc queries for this module's schema only
+├── module.go               wiring; the public API other modules may call
+├── handler/                HTTP: decode → call service → encode; no SQL, no business rules
+├── service/                business rules and transactions; declares the repository interface
+└── internal/repository/    pgx SQL for this module's schema only (parameters only, ADR 0007)
 ```
 
 - Validate every input at the handler (lengths, enums, ranges, phone format). Reject unknown fields.

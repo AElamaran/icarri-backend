@@ -114,7 +114,12 @@ func Check(from, to string) error {
 		return fmt.Errorf("%s imports %s: internal/%s is not classified in archtest.Modules", from, to, dst.name)
 	}
 	if src == dst {
-		return nil // a module may use its own subpackages
+		return checkLayers(from, to)
+	}
+	// Other modules are reached only through their root package (module.go), never through
+	// their handler, service or repository. Platform packages are shared by everyone.
+	if dstKind != KindPlatform && dstKind != KindTool && to != "internal/"+dst.name {
+		return fmt.Errorf("%s imports %s: use the module's public API in internal/%s, not its layers", from, to, dst.name)
 	}
 
 	switch src.area {
@@ -158,4 +163,47 @@ func Check(from, to string) error {
 		return fmt.Errorf("%s imports %s: the %s service may only import platform and itself", from, to, src.name)
 	}
 	return fmt.Errorf("%s imports %s: no rule for a %s", from, to, srcKind)
+}
+
+// Layers inside a module: handler (HTTP) → service (business rules) → repository (SQL).
+const (
+	layerRoot       = "module root"
+	layerHandler    = "handler"
+	layerService    = "service"
+	layerRepository = "repository"
+	layerOther      = "other"
+)
+
+func layerOf(path string) string {
+	parts := strings.Split(path, "/")
+	if len(parts) < 3 {
+		return layerRoot
+	}
+	switch {
+	case parts[2] == "handler":
+		return layerHandler
+	case parts[2] == "service":
+		return layerService
+	case parts[2] == "internal" && len(parts) > 3 && parts[3] == "repository":
+		return layerRepository
+	}
+	return layerOther
+}
+
+// checkLayers enforces the direction of calls inside one module. The module root wires the
+// layers together, so it may import all of them.
+func checkLayers(from, to string) error {
+	if !strings.HasPrefix(from, "internal/") {
+		return nil
+	}
+	src, dst := layerOf(from), layerOf(to)
+	forbidden := map[string][]string{
+		layerHandler:    {layerRepository},
+		layerService:    {layerHandler, layerRoot},
+		layerRepository: {layerHandler, layerService, layerRoot},
+	}
+	if slices.Contains(forbidden[src], dst) {
+		return fmt.Errorf("%s imports %s: a %s must not depend on the %s (handler → service → repository)", from, to, src, dst)
+	}
+	return nil
 }

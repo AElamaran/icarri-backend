@@ -50,6 +50,10 @@ func TestModuleBoundaries(t *testing.T) {
 				continue
 			}
 			checked++
+			// Test files may use in-memory test helpers (packages named *test) of any module.
+			if strings.HasSuffix(relFile, "_test.go") && strings.HasSuffix(to, "test") {
+				continue
+			}
 			if err := Check(fromDir, to); err != nil {
 				t.Errorf("%s: %v", filepath.ToSlash(relFile), err)
 			}

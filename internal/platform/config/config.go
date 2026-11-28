@@ -56,6 +56,7 @@ type Auth struct {
 	Issuer          string
 	AccessTTL       time.Duration
 	RefreshTTL      time.Duration
+	SessionTTL      time.Duration // absolute lifetime of a user session
 	StaffAccessTTL  time.Duration
 	StaffRefreshTTL time.Duration
 }
@@ -116,6 +117,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Issuer:          r.str("AUTH_JWT_ISSUER", "icarri-core-api"),
 		AccessTTL:       r.duration("AUTH_ACCESS_TTL", 15*time.Minute),
 		RefreshTTL:      r.duration("AUTH_REFRESH_TTL", 30*24*time.Hour),
+		SessionTTL:      r.duration("AUTH_SESSION_TTL", 60*24*time.Hour),
 		StaffAccessTTL:  r.duration("AUTH_STAFF_ACCESS_TTL", 10*time.Minute),
 		StaffRefreshTTL: r.duration("AUTH_STAFF_REFRESH_TTL", 12*time.Hour),
 	}

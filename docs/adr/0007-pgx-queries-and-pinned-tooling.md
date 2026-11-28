@@ -12,7 +12,7 @@ oapi-codegen from v2.8) need Go 1.25 or 1.26.
 
 ## Decision
 
-- **Database access:** each module's `internal/store` package uses pgx with hand-written SQL. Every
+- **Database access:** each module's `internal/repository` package uses pgx with hand-written SQL. Every
   value is a parameter (`$1`, `$2`, ...); building SQL from strings is forbidden. Writes run through
   `db.InTx`, which sets the request context for the audit triggers. Store code is covered by
   integration tests against PostgreSQL + PostGIS (CI, and locally once Docker is installed).

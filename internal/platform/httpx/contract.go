@@ -1,9 +1,12 @@
 package httpx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -43,6 +46,23 @@ func LoadContract(spec []byte) (*Contract, error) {
 
 // Doc returns the parsed contract (route coverage tests use it).
 func (k *Contract) Doc() *openapi3.T { return k.doc }
+
+// ValidateResponse checks a response against the contract: status, content type and body schema.
+// Handler tests use it to prove the server answers exactly as the apps expect.
+func (k *Contract) ValidateResponse(req *http.Request, status int, header http.Header, body []byte) error {
+	route, params, err := k.router.FindRoute(req)
+	if err != nil {
+		return err
+	}
+	opts := &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, IncludeResponseStatus: true, MultiError: true}
+	return openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route, Options: opts},
+		Status:                 status,
+		Header:                 header,
+		Body:                   io.NopCloser(bytes.NewReader(body)),
+		Options:                opts,
+	})
+}
 
 // Validate checks parameters, headers and body of each request against its operation. Invalid
 // input gets 422 `validation_failed` with the fields; a body that isn't JSON gets 400. Run it after

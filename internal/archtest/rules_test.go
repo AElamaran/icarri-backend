@@ -40,6 +40,22 @@ func TestCheck(t *testing.T) {
 		{"cmd/unknown", "internal/trips", false},
 		{"internal/trips", "cmd/core-api", false},
 
+		// Layers inside a module: handler → service → repository.
+		{"internal/identity/handler", "internal/identity/service", true},
+		{"internal/identity/service", "internal/identity/internal/repository", true},
+		{"internal/identity", "internal/identity/handler", true},
+		{"internal/identity/handler", "internal/identity/internal/repository", false},
+		{"internal/identity/service", "internal/identity/handler", false},
+		{"internal/identity/internal/repository", "internal/identity/service", false},
+		{"internal/identity/service", "internal/identity", false},
+
+		// Other modules only through their root package.
+		{"internal/profile/service", "internal/identity", true},
+		{"internal/profile/service", "internal/identity/service", false},
+		{"internal/profile", "internal/identity/handler", false},
+		{"cmd/core-api", "internal/identity/service", false},
+		{"cmd/core-api", "internal/platform/httpx", true},
+
 		// Everything else.
 		{"db", "internal/platform", false},
 		{"gen/msr/payments/v1", "internal/payments", false},

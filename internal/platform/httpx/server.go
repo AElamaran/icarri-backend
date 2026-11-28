@@ -44,6 +44,9 @@ func New(o Options) *echo.Echo {
 	}
 	e := echo.New()
 	e.HideBanner, e.HidePort = true, true
+	// Client IPs (used by rate limits) come from the connection, never from headers a client can
+	// forge. Behind Cloud Run / Cloudflare this changes to trusting their forwarded header only.
+	e.IPExtractor = echo.ExtractIPDirect()
 	e.HTTPErrorHandler = ErrorHandler(o.Logger)
 	// Order matters: ids first, then the access log around recovery, so a panic is still logged.
 	e.Use(requestIDs, accessLog(o.Logger), recoverer, securityHeaders, middleware.BodyLimit(o.BodyLimit))

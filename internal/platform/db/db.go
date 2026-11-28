@@ -71,22 +71,48 @@ const setRequestContext = `SELECT set_config('app.actor_user_id', $1, true),
        set_config('app.trace_id', $4, true),
        set_config('app.change_reason', $5, true)`
 
-// Beginner is satisfied by *pgxpool.Pool and pgx.Tx.
-type Beginner interface {
-	Begin(ctx context.Context) (pgx.Tx, error)
+// Querier is what repositories run SQL on: the pool, or the transaction in progress.
+type Querier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// InTx runs fn in a transaction with the request context set. fn's error rolls back; a panic
-// rolls back and is re-raised.
-func InTx(ctx context.Context, db Beginner, fn func(pgx.Tx) error) (err error) {
-	tx, err := db.Begin(ctx)
+type txKey struct{}
+
+// Q returns the transaction carried by ctx, or the pool. Repositories call it for every query,
+// so they join a transaction started by any module's service.
+func Q(ctx context.Context, pool *pgxpool.Pool) Querier {
+	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return tx
+	}
+	return pool
+}
+
+// Transactor runs functions in a transaction. Services depend on this interface, so their tests
+// can run without a database.
+type Transactor interface {
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// Pool wraps a pgx pool as a Transactor.
+type Pool struct{ *pgxpool.Pool }
+
+// InTx runs fn in a transaction with the request context set; repositories reach it through Q(ctx).
+// Inside an existing transaction fn simply joins it, so services can call each other safely.
+// fn's error rolls back; a panic rolls back and is re-raised.
+func (p Pool) InTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+	if _, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return fn(ctx)
+	}
+	tx, err := p.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() {
-		if p := recover(); p != nil {
+		if r := recover(); r != nil {
 			_ = tx.Rollback(context.WithoutCancel(ctx))
-			panic(p)
+			panic(r)
 		}
 		if err != nil {
 			_ = tx.Rollback(context.WithoutCancel(ctx))
@@ -96,11 +122,16 @@ func InTx(ctx context.Context, db Beginner, fn func(pgx.Tx) error) (err error) {
 	if _, err = tx.Exec(ctx, setRequestContext, s.ActorUserID, s.ActorKind, s.RequestID, s.TraceID, s.ChangeReason); err != nil {
 		return fmt.Errorf("db: set request context: %w", err)
 	}
-	if err = fn(tx); err != nil {
+	if err = fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
+
+// NoTx is a Transactor for service tests: it just calls fn.
+type NoTx struct{}
+
+func (NoTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
 
 // PostgreSQL error codes the modules turn into API errors.
 const (

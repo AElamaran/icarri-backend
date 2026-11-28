@@ -19,6 +19,7 @@ const (
 	CodeForbidden               = "forbidden"
 	CodeDriverNotApproved       = "driver_not_approved"
 	CodeAccountSuspended        = "account_suspended"
+	CodeProfileIncomplete       = "profile_incomplete"
 	CodeNotFound                = "not_found"
 	CodeValidationFailed        = "validation_failed"
 	CodeLimitReached            = "limit_reached"
@@ -111,6 +112,11 @@ func DriverNotApproved() *Problem {
 
 func AccountSuspended() *Problem {
 	return newP(http.StatusForbidden, CodeAccountSuspended, "This account is suspended. Please contact support.")
+}
+
+// ProfileIncomplete is returned until a new user saves their name (PROF-11).
+func ProfileIncomplete() *Problem {
+	return newP(http.StatusForbidden, CodeProfileIncomplete, "Please add your name to continue.")
 }
 
 // NotFound is also the answer for "exists but isn't yours", so ids can't be probed.

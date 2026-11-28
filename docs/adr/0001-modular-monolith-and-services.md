@@ -13,7 +13,7 @@ Money, notifications and live tracking have very different risk, load and latenc
 
 - **Core API:** one Go program built from modules (`internal/identity`, `profile`, `fleet`, `trips`,
   `dispatch`, `tracking`, `reviews`, `chat`, `activity`). Each module owns its schema and exposes a
-  small Go API; only its own `internal/store` package touches its tables.
+  small Go API; only its own `internal/repository` package touches its tables.
 - **Separate services:** Payments & Wallet (money isolation and audit), Notifications (SMS, push,
   email; event driven), Realtime & Tracking (WebSockets, high connection counts).
 - `internal/archtest` enforces the import rules in `go test`, so a boundary cannot be broken by accident.
