@@ -21,12 +21,16 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/config"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/idempotency"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
+	"github.com/icarri/icarri-backend/internal/platform/pii"
+	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
+	"github.com/icarri/icarri-backend/internal/profile"
 )
 
 func main() {
@@ -74,14 +78,34 @@ func run() error {
 		return err
 	}
 
-	e := newServer(deps{
-		log:      log,
-		pool:     pool,
-		redis:    rdb,
-		tokens:   authn.NewTokens(cfg.Auth.Issuer, cfg.Auth.SigningKey, cfg.Auth.AccessTTL, cfg.Auth.StaffAccessTTL),
-		contract: contract,
-		idem:     idempotency.NewPGStore(pool),
+	cipher, err := pii.New(cfg.Crypto.FieldKeys, cfg.Crypto.ActiveFieldKey, cfg.Crypto.BlindIndexKey)
+	if err != nil {
+		return err
+	}
+	tokens := authn.NewTokens(cfg.Auth.Issuer, cfg.Auth.SigningKey, cfg.Auth.AccessTTL, cfg.Auth.StaffAccessTTL)
+
+	// Modules. Identity builds the profile in its sign-in response, and profile reads accounts
+	// from identity, so they are linked after both exist.
+	identityMod := identity.New(identity.Deps{
+		Config: identity.Config{
+			OTPMode: cfg.Auth.OTPMode, BypassCode: cfg.Auth.OTPBypassCode,
+			AppSessionTTL: cfg.Auth.SessionTTL, AppRefreshTTL: cfg.Auth.RefreshTTL,
+			StaffSessionTTL: cfg.Auth.StaffRefreshTTL, StaffRefreshTTL: cfg.Auth.StaffRefreshTTL,
+		},
+		Pool: pool, PII: cipher, Tokens: tokens, Limits: ratelimit.NewRedis(rdb), Log: log,
 	})
+	profileMod := profile.New(pool, identityMod)
+	identityMod.UseMe(profileMod.Me)
+
+	e := newServer(deps{
+		log:          log,
+		pool:         pool,
+		redis:        rdb,
+		tokens:       tokens,
+		contract:     contract,
+		idem:         idempotency.NewPGStore(pool),
+		profileGuard: profileMod.RequireComplete(),
+	}, identityMod, profileMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)
