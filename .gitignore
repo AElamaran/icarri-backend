@@ -2,7 +2,9 @@
 .DS_Store
 Thumbs.db
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/extensions.json
 *.swp
 
 # Secrets and local environment (never commit credentials)
@@ -15,18 +17,18 @@ Thumbs.db
 service-account*.json
 
 # Go
-backend/bin/
+bin/
 *.test
 *.out
 coverage.*
 
-# Node / Expo / Next.js (apps, later)
+# Node tooling used by the contract (mock server, docs)
 node_modules/
-.next/
-.expo/
-dist/
-build/
 
 # Local tooling
 *.log
 .tmp/
+uploads/
+
+# Personal Claude Code settings (the shared ones live in .claude/settings.json)
+.claude/settings.local.json

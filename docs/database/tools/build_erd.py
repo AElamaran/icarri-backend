@@ -1,4 +1,4 @@
-"""Builds docs/database/erd.html from the migrations in backend/db.
+"""Builds docs/database/erd.html from the migrations in db/.
 
 The migrations are the single source of truth: this script parses them with the
 real Postgres grammar (pglast / libpg_query), extracts tables, columns, keys,
@@ -19,8 +19,8 @@ from pglast import ast, enums
 HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent
 REPO = DOCS.parent.parent
-SOURCES = [('core', REPO / 'backend' / 'db' / 'core' / 'migrations'),
-           ('payments', REPO / 'backend' / 'db' / 'payments' / 'migrations')]
+SOURCES = [('core', REPO / 'db' / 'core' / 'migrations'),
+           ('payments', REPO / 'db' / 'payments' / 'migrations')]
 AUDIT_COLS = {'created_at', 'created_by', 'updated_at', 'updated_by', 'version'}
 DERIVED = {'trips.user_cards', 'activity.feed_items', 'ledger.account_balances'}
 MODULE_SCHEMAS = ('ref', 'platform', 'identity', 'profile', 'fleet', 'trips', 'dispatch', 'tracking',

@@ -3,16 +3,16 @@ name: database
 on:
   pull_request:
     paths:
-      - "backend/db/**"
-      - "backend/go.mod"
-      - "backend/go.sum"
+      - "db/**"
+      - "go.mod"
+      - "go.sum"
       - ".github/workflows/database.yml"
   push:
     branches: [main]
     paths:
-      - "backend/db/**"
-      - "backend/go.mod"
-      - "backend/go.sum"
+      - "db/**"
+      - "go.mod"
+      - "go.sum"
       - ".github/workflows/database.yml"
 
 permissions:
@@ -39,20 +39,20 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - uses: ariga/setup-atlas@v0
 
       - name: Migration checksums are up to date
-        working-directory: backend/db
+        working-directory: db
         run: |
           atlas migrate hash --dir file://core/migrations
           atlas migrate hash --dir file://payments/migrations
           git diff --exit-code -- core/migrations/atlas.sum payments/migrations/atlas.sum
 
       - name: Build both databases, run the rule tests, seed, integrity checks
-        working-directory: backend
+        working-directory: .
         env:
           TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
         run: go test ./db/... -count=1 -v

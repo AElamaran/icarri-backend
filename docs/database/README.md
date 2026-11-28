@@ -4,17 +4,17 @@ Reference design for the customer and driver flows of Multi Service Ride, built 
 the architecture plan: modular monolith on PostgreSQL 16 + PostGIS (Cloud SQL),
 a separate Payments & Wallet database, Redis, Cloudflare R2.
 
-The migrations in [`backend/db`](../../backend/db) are the single source of truth. This folder
+The migrations in [`db`](../../db) are the single source of truth. This folder
 holds the design rules (this file) and the ER diagram page (`erd.html`), which
 `tools/build_erd.py` generates from the migrations, so the picture never drifts from the code.
 
 | Where | What it is |
 |---|---|
-| `backend/db/core/migrations/` | Core DB: 12 schemas, 61 tables, one migration file per module, roles and grants |
-| `backend/db/payments/migrations/` | Payments DB: double-entry ledger, charges, refunds, earnings, payouts, reconciliation |
-| `backend/db/*/checks/integrity.sql` | Nightly "data doctor" queries. Healthy = no rows |
-| `backend/db/*/tests/rules.sql`, `backend/db/db_test.go` | Rule tests, run in CI on PostgreSQL 16 + PostGIS |
-| `backend/db/*/seeds/dev.sql` | Prototype-like data for local, dev and staging |
+| `db/core/migrations/` | Core DB: 12 schemas, 61 tables, one migration file per module, roles and grants |
+| `db/payments/migrations/` | Payments DB: double-entry ledger, charges, refunds, earnings, payouts, reconciliation |
+| `db/*/checks/integrity.sql` | Nightly "data doctor" queries. Healthy = no rows |
+| `db/*/tests/rules.sql`, `db/db_test.go` | Rule tests, run in CI on PostgreSQL 16 + PostGIS |
+| `db/*/seeds/dev.sql` | Prototype-like data for local, dev and staging |
 | `erd.html` | Interactive ER diagram + data dictionary (generated) |
 | `tools/` | Generator for `erd.html` |
 
@@ -23,7 +23,7 @@ on PostgreSQL 16 + PostGIS, runs the rule tests (double booking, overselling, fa
 tracking timeline, audit stamping, change log, redaction, privilege boundaries, overlapping
 trips, PostGIS search, ledger balance, overdraft, escrow double-release, double charge,
 two-person payout rule, commission overlap), loads the dev seed, and requires every
-integrity check to return no rows. See `backend/db/README.md`.
+integrity check to return no rows. See `db/README.md`.
 
 ---
 
@@ -103,7 +103,7 @@ fill `created_by` / `updated_by`, status histories and `platform.change_log`.
 - `version` doubles as an HTTP ETag; `updated_at` supports "changed since" sync for the apps.
 
 ### Migrations
-- Atlas, one directory per database (`backend/db/<db>/migrations`); the first release has one file
+- Atlas, one directory per database (`db/<db>/migrations`); the first release has one file
   per module. Forward-only. Each migration is reviewed by a code owner of that module; anything
   under payments needs two reviewers. `atlas.sum` must be regenerated after every change (CI checks it).
 - Expand → migrate → contract: add a column, backfill, switch reads, and only drop the old

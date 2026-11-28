@@ -1,4 +1,4 @@
-module github.com/icarri/msr/backend
+module github.com/icarri/icarri-backend
 
 go 1.24.1
 

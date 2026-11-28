@@ -73,7 +73,7 @@ func adminURL(t *testing.T) string {
 	t.Helper()
 	u := os.Getenv("TEST_DATABASE_ADMIN_URL")
 	if u == "" {
-		t.Skip("TEST_DATABASE_ADMIN_URL is not set; see backend/db/README.md")
+		t.Skip("TEST_DATABASE_ADMIN_URL is not set; see db/README.md")
 	}
 	return u
 }

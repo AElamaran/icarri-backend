@@ -1,13 +1,13 @@
-# Database (`backend/db`)
+# Database (`db`)
 
 PostgreSQL 16 + PostGIS for the core API, and a separate PostgreSQL database for
 the Payments & Wallet service. The migrations here are the single source of
 truth; the design rules every change must follow are in
-[docs/database/README.md](../../docs/database/README.md) and the ER diagram is
-[docs/database/erd.html](../../docs/database/erd.html).
+[docs/database/README.md](../docs/database/README.md) and the ER diagram is
+[docs/database/erd.html](../docs/database/erd.html).
 
 ```
-backend/db/
+db/
 ├── atlas.hcl                 Atlas config: envs "core" and "payments"
 ├── core/
 │   ├── migrations/           ordered SQL, one file per module + atlas.sum
@@ -24,11 +24,11 @@ backend/db/
 Needs Docker Desktop, the [Atlas CLI](https://atlasgo.io/getting-started) and `psql`.
 
 ```bash
-docker compose -f backend/compose.yaml up -d
+docker compose up -d
 ```
 
 ```bash
-cd backend/db
+cd db
 export CORE_DATABASE_URL="postgres://postgres:postgres@localhost:5432/msr_core?sslmode=disable"
 export PAYMENTS_DATABASE_URL="postgres://postgres:postgres@localhost:5432/msr_payments?sslmode=disable"
 atlas migrate apply --env core
@@ -38,12 +38,11 @@ psql "$PAYMENTS_DATABASE_URL" -v ON_ERROR_STOP=1 -f payments/seeds/dev.sql
 ```
 
 On Windows PowerShell set the variables with `$env:CORE_DATABASE_URL = "postgres://…"`.
-All values for local use are in [backend/.env.example](../.env.example).
+All values for local use are in [.env.example](../.env.example).
 
 ## Test it
 
 ```bash
-cd backend
 TEST_DATABASE_ADMIN_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" go test ./db/... -count=1 -v
 ```
 
@@ -63,7 +62,7 @@ CI runs the same thing on every pull request that touches the database
 
 1. `atlas migrate new --env core <short_name>` (or `--env payments`), then write the SQL.
    Never edit a migration that has been applied anywhere.
-2. Follow the rules in [docs/database/README.md](../../docs/database/README.md): audit columns +
+2. Follow the rules in [docs/database/README.md](../docs/database/README.md): audit columns +
    `stamp_row`, `-- ref:` for cross-module ids, a comment on every index saying which query it serves,
    expand → migrate → contract for anything that changes existing columns.
 3. New rule? Add a block to `tests/rules.sql`. New invariant? Add a query to `checks/integrity.sql`.

@@ -1,4 +1,4 @@
-# Atlas configuration for the two databases. Run commands from backend/db.
+# Atlas configuration for the two databases. Run commands from db/.
 #
 #   atlas migrate apply --env core            # needs CORE_DATABASE_URL
 #   atlas migrate apply --env payments        # needs PAYMENTS_DATABASE_URL

@@ -1,5 +1,5 @@
 # Local development services. Ports bind to 127.0.0.1 only.
-#   docker compose -f backend/compose.yaml up -d
+#   docker compose up -d
 # The image tags match production (Cloud SQL PostgreSQL 16 + PostGIS 3.4).
 name: icarri
 
