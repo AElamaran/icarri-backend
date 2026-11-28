@@ -76,3 +76,19 @@ func TestMissingAndInvalidValuesAreAllReported(t *testing.T) {
 		}
 	}
 }
+
+func TestObjectStoreNeedsRealSettingsOutsideLocal(t *testing.T) {
+	env := localEnv()
+	c, err := Load(getter(env))
+	if err != nil || c.ObjectStore.Endpoint != "localhost:9000" || c.ObjectStore.PublicEndpoint != "localhost:9000" || c.ObjectStore.Bucket != "icarri-private" {
+		t.Fatalf("local defaults: %+v %v", c.ObjectStore, err)
+	}
+	env["APP_ENV"] = "staging"
+	env["AUTH_OTP_MODE"] = "bypass"
+	_, err = Load(getter(env))
+	for _, want := range []string{"OBJECT_STORE_ENDPOINT", "OBJECT_STORE_ACCESS_KEY", "OBJECT_STORE_SECRET_KEY", "OBJECT_STORE_USE_SSL"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("staging without %s: %v", want, err)
+		}
+	}
+}

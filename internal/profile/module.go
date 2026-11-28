@@ -17,28 +17,61 @@ import (
 	"github.com/icarri/icarri-backend/internal/profile/service"
 )
 
-// Accounts is what the module needs from the identity module.
-type Accounts = service.Accounts
+// Public types other modules and the wiring use.
+type (
+	// Accounts is what the module needs from the identity module.
+	Accounts = service.Accounts
+	// Vehicles is what driver onboarding needs from the fleet module.
+	Vehicles = service.Vehicles
+	// Cipher encrypts document numbers (platform/pii).
+	Cipher = service.Cipher
+	// Uploads issues and claims document uploads (platform/uploads).
+	Uploads = service.Uploads
+)
 
 // Repository is the storage the module needs; tests pass an in-memory one.
-type Repository = service.Repository
+type Repository interface {
+	service.Repository
+	service.OnboardingRepository
+}
+
+// Deps are what the module needs besides its storage.
+type Deps struct {
+	Accounts Accounts
+	Vehicles Vehicles
+	Cipher   Cipher
+	Uploads  Uploads
+}
 
 // Module is the profile module: wiring and its public API.
-type Module struct{ svc *service.Service }
+type Module struct {
+	svc        *service.Service
+	onboarding *service.Onboarding
+}
 
 // New wires the module on PostgreSQL.
-func New(pool *pgxpool.Pool, accounts Accounts) *Module {
-	return &Module{svc: service.New(db.Pool{Pool: pool}, repository.New(pool), accounts)}
+func New(pool *pgxpool.Pool, d Deps) *Module {
+	return wire(db.Pool{Pool: pool}, repository.New(pool), d)
 }
 
 // NewWithRepository wires the module on the given repository without database transactions
 // (end-to-end tests with an in-memory repository).
-func NewWithRepository(repo Repository, accounts Accounts) *Module {
-	return &Module{svc: service.New(db.NoTx{}, repo, accounts)}
+func NewWithRepository(repo Repository, d Deps) *Module {
+	return wire(db.NoTx{}, repo, d)
+}
+
+func wire(tx db.Transactor, repo Repository, d Deps) *Module {
+	return &Module{
+		svc:        service.New(tx, repo, d.Accounts),
+		onboarding: service.NewOnboarding(tx, repo, d.Cipher, d.Uploads, d.Vehicles),
+	}
 }
 
 // Register adds the module's routes.
-func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+func (m *Module) Register(g httpx.Groups) {
+	handler.New(m.svc).Register(g)
+	handler.NewOnboarding(m.onboarding).Register(g)
+}
 
 // Me builds the signed-in user's profile in the contract's shape (identity uses it after sign-in).
 func (m *Module) Me(ctx context.Context, userID uuid.UUID) (api.Me, error) {

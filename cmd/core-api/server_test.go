@@ -18,6 +18,8 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/fleet"
+	fleettest "github.com/icarri/icarri-backend/internal/fleet/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/identity/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
@@ -26,6 +28,8 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/reqctx"
+	"github.com/icarri/icarri-backend/internal/platform/uploads"
+	"github.com/icarri/icarri-backend/internal/platform/uploads/uploadstest"
 	"github.com/icarri/icarri-backend/internal/profile"
 	profiletest "github.com/icarri/icarri-backend/internal/profile/service/servicetest"
 )
@@ -36,6 +40,7 @@ type app struct {
 	tokens   *authn.Tokens
 	contract *httpx.Contract
 	idRepo   *servicetest.Repository
+	objects  *uploadstest.Objects // the bucket; tests PUT files to signed URLs here
 }
 
 func newApp(t *testing.T) *app {
@@ -56,11 +61,14 @@ func newApp(t *testing.T) *app {
 			AppRefreshTTL: 30 * 24 * time.Hour, StaffSessionTTL: 12 * time.Hour, StaffRefreshTTL: 12 * time.Hour},
 		PII: cipher, Tokens: tokens, Limits: ratelimit.NewMemory(), Log: log,
 	}, idRepo)
-	profMod := profile.NewWithRepository(profiletest.NewRepository(), idMod)
+	objects := uploadstest.NewObjects()
+	files := uploads.New(objects, uploads.NewMemoryTickets(), ratelimit.NewMemory())
+	fleetMod := fleet.NewWithRepository(fleettest.NewRepository(), files)
+	profMod := profile.NewWithRepository(profiletest.NewRepository(), profile.Deps{Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	idMod.UseMe(profMod.Me)
 
-	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete()}, idMod, profMod)
-	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo}
+	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete()}, idMod, profMod, fleetMod)
+	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects}
 }
 
 // call sends a request and checks the response against the contract.

@@ -15,11 +15,12 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/reqctx"
 )
 
-// deps are what the routes need. pool, redis and idem are nil in route tests.
+// deps are what the routes need. pool, redis, objects and idem are nil in route tests.
 type deps struct {
 	log      *slog.Logger
 	pool     *pgxpool.Pool
 	redis    *redis.Client
+	objects  interface{ Ping(context.Context) error }
 	tokens   *authn.Tokens
 	contract *httpx.Contract
 	idem     idempotency.Store
@@ -35,6 +36,9 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 	}
 	if d.redis != nil {
 		ready = append(ready, httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return d.redis.Ping(ctx).Err() }})
+	}
+	if d.objects != nil {
+		ready = append(ready, httpx.Check{Name: "objects", Fn: d.objects.Ping})
 	}
 	e := httpx.New(httpx.Options{Logger: d.log, Ready: ready})
 

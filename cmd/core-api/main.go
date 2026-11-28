@@ -21,6 +21,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/config"
@@ -28,8 +29,10 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/idempotency"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
+	"github.com/icarri/icarri-backend/internal/platform/objectstore"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
+	"github.com/icarri/icarri-backend/internal/platform/uploads"
 	"github.com/icarri/icarri-backend/internal/profile"
 )
 
@@ -94,7 +97,14 @@ func run() error {
 		},
 		Pool: pool, PII: cipher, Tokens: tokens, Limits: ratelimit.NewRedis(rdb), Log: log,
 	})
-	profileMod := profile.New(pool, identityMod)
+	objects, err := objectstore.New(objectstore.Config(cfg.ObjectStore))
+	if err != nil {
+		return err
+	}
+	files := uploads.New(objects, uploads.NewRedisTickets(rdb), ratelimit.NewRedis(rdb))
+
+	fleetMod := fleet.New(pool, files)
+	profileMod := profile.New(pool, profile.Deps{Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	identityMod.UseMe(profileMod.Me)
 
 	e := newServer(deps{
@@ -103,9 +113,10 @@ func run() error {
 		redis:        rdb,
 		tokens:       tokens,
 		contract:     contract,
+		objects:      objects,
 		idem:         idempotency.NewPGStore(pool),
 		profileGuard: profileMod.RequireComplete(),
-	}, identityMod, profileMod)
+	}, identityMod, profileMod, fleetMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

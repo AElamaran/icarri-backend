@@ -83,6 +83,22 @@ After sign-in, read `GET /v1/me`:
 The switch only changes what the app shows. The server checks every request, so never send a user
 id, driver id or role.
 
+### Driver onboarding (documents and vehicles)
+
+1. `GET /v1/driver/onboarding` shows the checklist: NIC, driving licence, vehicle.
+2. For each file: `POST /v1/driver/uploads` with `purpose`, `content_type`, `size_bytes`, then `PUT` the
+   file's bytes to `upload_url` with exactly the returned `headers`, within 10 minutes. No bearer token
+   on the `PUT`: the URL is already signed.
+3. Register the uploads: `POST /v1/driver/onboarding/documents` (NIC, licence) or
+   `POST /v1/driver/vehicles/{id}/documents` (registration, revenue licence, insurance). Front and back
+   are two `upload_ids`; a PDF is one.
+4. Add the vehicle with `POST /v1/driver/vehicles`, then submit it: `POST /v1/driver/vehicles/{id}/submit`.
+5. Submit the driver: `POST /v1/driver/onboarding/submit`. A 409 `onboarding_incomplete` lists what is
+   missing in `errors` (the `field` is the checklist key).
+
+Locally the upload URL points at MinIO on `localhost:9000`. From an Android emulator, ask the backend
+developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the computer's LAN address.
+
 ## 7. Headers
 
 | Header | When |

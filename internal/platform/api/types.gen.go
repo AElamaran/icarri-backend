@@ -2921,7 +2921,7 @@ type ChecklistItem struct {
 	// Reason Why it was rejected.
 	Reason *string `json:"reason,omitempty"`
 
-	// ReferenceId The document or vehicle id.
+	// ReferenceId The document or vehicle id. A MISSING vehicle with an id is a draft that still needs submitting.
 	ReferenceId *openapi_types.UUID `json:"reference_id,omitempty"`
 	State       ChecklistItemState  `json:"state"`
 }

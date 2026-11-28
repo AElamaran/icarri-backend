@@ -92,5 +92,7 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: identity (sign-in with OTP bypass, sessions, refresh rotation, logout, staff sign-in) and
   profile (`/v1/me`, name completion, driver application), with service tests and an end-to-end
   HTTP test that checks every response against the contract.
-- Next: local database tool (create, migrate, seed with real encryption keys), then fleet and driver
-  onboarding, Payments service, trips, admin.
+- Done: local database tool (`cmd/devdb reset`), and driver onboarding: direct-to-bucket uploads
+  (`platform/uploads`, `platform/objectstore`, MinIO in compose), driver documents (profile) and
+  vehicles with seat layouts and documents (fleet).
+- Next: Payments service (wallet, holds, earnings), then trips and bookings, admin.

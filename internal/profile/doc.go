@@ -9,7 +9,8 @@
 // HTTP: /v1/me (the Profile screen in both modes), /v1/driver/onboarding/*,
 // and /v1/admin/drivers/* for approval.
 //
-// Rules: a driver may use /v1/driver/* only while their driver profile is
-// approved. Document files live in R2; the database keeps only the object key
-// and checksum.
+// Rules: onboarding (/v1/driver/onboarding/*, /v1/driver/uploads) works before
+// approval; other driver endpoints need an approved driver profile. Document
+// files live in R2 (MinIO locally); the database keeps only the object key and
+// checksum. Document numbers are stored encrypted with a blind index and hint.
 package profile

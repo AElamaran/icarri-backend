@@ -44,8 +44,20 @@ type Config struct {
 	CoreDatabaseURL string
 	RedisURL        string
 
-	Auth   Auth
-	Crypto Crypto
+	Auth        Auth
+	Crypto      Crypto
+	ObjectStore ObjectStore
+}
+
+// ObjectStore locates the private bucket for documents and photos (MinIO locally, R2 in the cloud).
+type ObjectStore struct {
+	Endpoint       string // host:port the server reaches
+	PublicEndpoint string // host:port the apps reach; signed upload URLs point here
+	AccessKey      string
+	SecretKey      string
+	Bucket         string
+	Region         string
+	UseSSL         bool
 }
 
 // Auth holds sign-in and token settings.
@@ -131,6 +143,24 @@ func Load(getenv func(string) string) (Config, error) {
 		ActiveFieldKey: r.required("CRYPTO_FIELD_ACTIVE_KEY"),
 		BlindIndexKey:  r.base64Key("CRYPTO_BLIND_INDEX_KEY"),
 	}
+
+	// Local MinIO has fixed, public development credentials (compose.yaml), like the local database.
+	localStore := func(name, def string) string {
+		if c.IsProductionLike() {
+			return r.required(name)
+		}
+		return r.str(name, def)
+	}
+	c.ObjectStore = ObjectStore{
+		Endpoint:  localStore("OBJECT_STORE_ENDPOINT", "localhost:9000"),
+		AccessKey: localStore("OBJECT_STORE_ACCESS_KEY", "icarri"),
+		SecretKey: localStore("OBJECT_STORE_SECRET_KEY", "icarri-local-only"),
+		Bucket:    r.str("OBJECT_STORE_BUCKET", "icarri-private"),
+		Region:    r.str("OBJECT_STORE_REGION", "auto"),
+		UseSSL:    r.str("OBJECT_STORE_USE_SSL", "false") == "true",
+	}
+	c.ObjectStore.PublicEndpoint = r.str("OBJECT_STORE_PUBLIC_ENDPOINT", c.ObjectStore.Endpoint)
+	r.check(!c.IsProductionLike() || c.ObjectStore.UseSSL, "OBJECT_STORE_USE_SSL must be true in "+c.Env)
 
 	r.check(c.Env == EnvLocal || c.Env == EnvTest || c.Env == EnvStaging || c.Env == EnvProduction,
 		"APP_ENV must be local, test, staging or production")

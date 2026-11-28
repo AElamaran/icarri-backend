@@ -47,7 +47,7 @@ Needs Go 1.24+ and Docker Desktop.
 
 ```bash
 go vet ./... && go test ./...      # unit, contract and architecture tests (database tests skip without a database)
-docker compose up -d               # PostgreSQL + PostGIS and Redis
+docker compose up -d               # PostgreSQL + PostGIS, Redis, and MinIO for uploaded files
 ```
 
 Then build the local databases and run the Core API:

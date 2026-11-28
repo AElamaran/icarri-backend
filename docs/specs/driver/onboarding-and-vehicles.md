@@ -1,6 +1,6 @@
 # ONB: Driver onboarding and vehicles
 
-- **Status:** Ready
+- **Status:** Built (Core API: profile and fleet modules)
 - **Area:** driver
 - **Prototype screens:** not drawn; reached from Profile → Account → Driver / Owner, or sign-in as Driver / Owner
 - **Modules:** profile, fleet
@@ -38,9 +38,16 @@ These endpoints need the DRIVER role but **not** approval, so onboarding works b
   maximum). The plate is normalised (`WP CAB-1234` → `WPCAB1234`) and must be unique among active
   vehicles. Vans and buses get a seat layout (a default one for their capacity). Vehicle documents:
   registration, revenue licence and insurance (the last two with expiry dates).
-- **Submit** checks the checklist and moves the driver (or vehicle) to `PENDING_REVIEW`. Staff approve or
+- **Uploads are checked when registered:** the upload must be the caller's and for the same purpose,
+  is used once, and the file's real type (from its bytes) and size must match what was declared. Up to
+  60 upload URLs per user per hour (429 after that).
+- **Submit** checks the checklist and moves the driver (or vehicle) to `PENDING_REVIEW`. Submitting again
+  while waiting for review changes nothing. Staff approve or
   reject with a reason ([ADM](../admin/operations.md)). A rejected driver or vehicle can fix and resubmit.
 - The checklist lists each required item as `MISSING`, `PENDING`, `APPROVED`, `REJECTED` (with reason) or `EXPIRED`.
+  A vehicle counts once it is submitted (`PENDING_REVIEW`); a draft shows as `MISSING` with its id in
+  `reference_id`, so the app can open it. With several vehicles, the best one counts (approved, then
+  waiting for review, then rejected, then draft). An approved licence past its expiry date shows `EXPIRED`.
 
 ## Acceptance criteria
 

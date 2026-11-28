@@ -17,6 +17,11 @@ type Repository struct {
 	Customers map[uuid.UUID]repository.Customer
 	Drivers   map[uuid.UUID]repository.Driver
 	Verified  map[uuid.UUID]bool
+
+	// Onboarding.
+	docs       []doc
+	Files      []repository.DocumentFile
+	Rejections map[uuid.UUID]string // driver → reason of the latest rejection
 }
 
 // NewRepository returns an empty repository.
@@ -24,6 +29,7 @@ func NewRepository() *Repository {
 	return &Repository{
 		Profiles: map[uuid.UUID]repository.Names{}, Customers: map[uuid.UUID]repository.Customer{},
 		Drivers: map[uuid.UUID]repository.Driver{}, Verified: map[uuid.UUID]bool{},
+		Rejections: map[uuid.UUID]string{},
 	}
 }
 

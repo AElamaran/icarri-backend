@@ -1643,7 +1643,8 @@ paths:
       summary: Get a short-lived URL to upload a document file
       description: |
         PUT the file to `upload_url` with the returned headers within 10 minutes, then register it with
-        `upload_id`. JPEG, PNG or PDF up to 10 MB. ONB-02.
+        `upload_id`. JPEG, PNG or PDF up to 10 MB; the server checks the file's real type and size when it
+        is registered. Each upload id can be registered once. Up to 60 upload URLs per hour. ONB-02.
       tags: [Driver onboarding]
       x-stage: L
       requestBody:
@@ -4465,7 +4466,7 @@ components:
         key: {type: string, enum: [NIC, DRIVING_LICENCE, VEHICLE], example: NIC}
         state: {type: string, enum: [MISSING, PENDING, APPROVED, REJECTED, EXPIRED], example: MISSING}
         reason: {type: string, nullable: true, description: Why it was rejected., example: null}
-        reference_id: {type: string, format: uuid, nullable: true, description: The document or vehicle id.}
+        reference_id: {type: string, format: uuid, nullable: true, description: "The document or vehicle id. A MISSING vehicle with an id is a draft that still needs submitting."}
     UploadInput:
       type: object
       required: [purpose, content_type, size_bytes]
