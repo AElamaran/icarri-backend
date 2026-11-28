@@ -170,6 +170,7 @@ components:
           email_hint: ish•••@mail.com
           language: en
           status: ACTIVE
+          profile_complete: true
           id_verified: true
           roles: [CUSTOMER]
           modes: {customer: true, driver: null}

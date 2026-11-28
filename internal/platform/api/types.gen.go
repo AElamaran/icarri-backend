@@ -3447,24 +3447,31 @@ type Me struct {
 		RatingCount int      `json:"rating_count"`
 	} `json:"customer_rating,omitempty"`
 
-	// DisplayName Preferred name if set, otherwise the full name.
-	DisplayName string             `json:"display_name"`
-	EmailHint   *string            `json:"email_hint,omitempty"`
-	FullName    string             `json:"full_name"`
-	Id          openapi_types.UUID `json:"id"`
+	// DisplayName Preferred name, else the full name, else the phone hint.
+	DisplayName string  `json:"display_name"`
+	EmailHint   *string `json:"email_hint,omitempty"`
+
+	// FullName Null until the user saves their name after the first sign-in.
+	FullName *string            `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
 
 	// IdVerified An approved NIC is on file.
-	IdVerified bool       `json:"id_verified"`
-	Initials   string     `json:"initials"`
-	Language   MeLanguage `json:"language"`
-	Modes      struct {
+	IdVerified bool `json:"id_verified"`
+
+	// Initials Empty until the name is saved.
+	Initials string     `json:"initials"`
+	Language MeLanguage `json:"language"`
+	Modes    struct {
 		Customer bool        `json:"customer"`
 		Driver   *DriverMode `json:"driver"`
 	} `json:"modes"`
-	PhoneHint     string    `json:"phone_hint"`
-	PreferredName *string   `json:"preferred_name,omitempty"`
-	Roles         []MeRoles `json:"roles"`
-	Status        MeStatus  `json:"status"`
+	PhoneHint     string  `json:"phone_hint"`
+	PreferredName *string `json:"preferred_name,omitempty"`
+
+	// ProfileComplete False after the first sign-in: ask for the name and PATCH /v1/me. Customer and driver endpoints answer 403 profile_incomplete until then.
+	ProfileComplete bool      `json:"profile_complete"`
+	Roles           []MeRoles `json:"roles"`
+	Status          MeStatus  `json:"status"`
 }
 
 // MeLanguage defines model for Me.Language.
@@ -3737,7 +3744,7 @@ type PlaceUpdate struct {
 }
 
 // Problem RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4240,7 +4247,7 @@ type VehicleId = openapi_types.UUID
 type VehicleTypeCodePath = VehicleTypeCode
 
 // BadRequest RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4250,7 +4257,7 @@ type VehicleTypeCodePath = VehicleTypeCode
 type BadRequest = Problem
 
 // Conflict RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4260,7 +4267,7 @@ type BadRequest = Problem
 type Conflict = Problem
 
 // Forbidden RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4270,7 +4277,7 @@ type Conflict = Problem
 type Forbidden = Problem
 
 // NotFound RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4280,7 +4287,7 @@ type Forbidden = Problem
 type NotFound = Problem
 
 // RateLimited RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4290,7 +4297,7 @@ type NotFound = Problem
 type RateLimited = Problem
 
 // ServiceUnavailable RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4300,7 +4307,7 @@ type RateLimited = Problem
 type ServiceUnavailable = Problem
 
 // Unauthenticated RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -4310,7 +4317,7 @@ type ServiceUnavailable = Problem
 type Unauthenticated = Problem
 
 // ValidationFailed RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-// session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+// session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
 // validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
 // seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
 // active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,

@@ -17,6 +17,7 @@ Each operation's `x-stage` field in the contract carries the same value.
 | "I am a Client / Driver / Owner", mobile number, **Send OTP via SMS** | `POST /v1/auth/otp/request` | L (bypass) |
 | 4-digit code, **Verify & Continue** | `POST /v1/auth/otp/verify` (chosen role, device, consent) | L (bypass) |
 | Resend code | `POST /v1/auth/otp/request` again (rate limited) | L |
+| *Added:* "What's your name?" after the first sign-in (`me.profile_complete` false) | `PATCH /v1/me` | L |
 | "Terms & Privacy Policy" | `GET /v1/ref/legal-documents` | L |
 | Staying signed in / sign out | `POST /v1/auth/token/refresh`, `POST /v1/auth/logout` | L |
 

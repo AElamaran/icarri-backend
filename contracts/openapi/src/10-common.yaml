@@ -189,7 +189,7 @@ components:
       type: object
       description: |
         RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-        session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+        session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
         validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
         seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
         active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,

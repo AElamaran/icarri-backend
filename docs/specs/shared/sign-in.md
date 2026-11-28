@@ -14,7 +14,10 @@ ready, the code is bypassed ([ADR 0005](../../adr/0005-otp-bypass-until-sms-prov
 ## Screens and flow
 
 1. Choose "Client" or "Driver / Owner", enter the mobile number, tap **Send OTP via SMS**.
-2. Enter the code, tap **Verify & Continue**. The app stores the tokens and opens Home in the chosen mode.
+2. Enter the code, tap **Verify & Continue**. The app stores the tokens.
+3. **First sign-in only** (`me.profile_complete` is false): ask "What's your name?" and save it with
+   `PATCH /v1/me` ([PROF](profile.md)). The prototype skips this, but Home greets the user by name and
+   the database requires one. Then open Home in the chosen mode.
 3. The app refreshes the access token silently; **Log Out** ends the session on this device.
 
 ## Endpoints
@@ -38,16 +41,17 @@ ready, the code is bypassed ([ADR 0005](../../adr/0005-otp-bypass-until-sms-prov
 - Access token: JWT, 15 minutes, audience `app`. Refresh token: opaque, 30 days, single use. Using a
   refresh token twice revokes the whole session (stolen-token detection).
 - Verify records consent to the current Terms and Privacy versions the app sends.
-- A new user gets the CUSTOMER role and a profile. With `role: DRIVER`, they also get the DRIVER role
-  and a driver profile in `ONBOARDING`. For an existing user, `role` only picks the starting mode.
+- A new user gets the CUSTOMER role (plus DRIVER with `role: DRIVER`) and `profile_complete: false`.
+  Their profile rows (and a driver profile in `ONBOARDING` for drivers) are created when they save
+  their name ([PROF](profile.md)). For an existing user, `role` only picks the starting mode.
 - Suspended users cannot sign in or refresh.
 
 ## Acceptance criteria
 
 - **AUTH-01** Given a valid number, when it requests a code, then 202 is returned with `resend_after_seconds` and `expires_in_seconds`, and no code appears in the response.
 - **AUTH-02** Given `+94123`, when it requests a code, then 422 `validation_failed` names the `phone` field.
-- **AUTH-03** Given bypass mode and the right code for a new number, when it verifies with `role: CUSTOMER`, then 200 returns tokens, `is_new_user: true`, and a profile with roles `[CUSTOMER]`.
-- **AUTH-04** Given a new number verified with `role: DRIVER`, then roles are `[CUSTOMER, DRIVER]` and `driver.status` is `ONBOARDING`.
+- **AUTH-03** Given bypass mode and the right code for a new number, when it verifies with `role: CUSTOMER`, then 200 returns tokens, `is_new_user: true`, roles `[CUSTOMER]` and `profile_complete: false`.
+- **AUTH-04** Given a new number verified with `role: DRIVER`, then roles are `[CUSTOMER, DRIVER]` and `modes.driver.status` is `ONBOARDING`.
 - **AUTH-05** Given an existing user, when they verify again with any `role`, then no role or profile changes and `is_new_user` is false.
 - **AUTH-06** Given a wrong code, then 422 `otp_invalid`; after 5 wrong codes in 15 minutes, then 429 `otp_attempts_exceeded` even for the right code.
 - **AUTH-07** Given 6 code requests for one number within an hour, then the 6th gets 429 `rate_limited` with `Retry-After`.

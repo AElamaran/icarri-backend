@@ -63,10 +63,13 @@ the generated folder is git-ignored in the app repositories.
    the device info and the accepted Terms and Privacy versions (`GET /v1/ref/legal-documents`).
 3. **OTP is bypassed for now** on local and test servers (`delivery: "BYPASS"`): the code is **1234**.
    Build the real two-step screens anyway; SMS is switched on later with no app change.
-4. Store the tokens in secure storage (`expo-secure-store` on mobile; `HttpOnly` cookies on web).
-5. The access token lasts 15 minutes. On a 401, call `POST /v1/auth/token/refresh` **once**, then retry
+4. **First sign-in only:** if `me.profile_complete` is false, show "What's your name?" and save it
+   with `PATCH /v1/me` `{ "full_name": "..." }`. Until then, customer and driver endpoints answer
+   403 `profile_incomplete`.
+5. Store the tokens in secure storage (`expo-secure-store` on mobile; `HttpOnly` cookies on web).
+6. The access token lasts 15 minutes. On a 401, call `POST /v1/auth/token/refresh` **once**, then retry
    the request. Refresh tokens are single use. If the refresh fails, sign the user out.
-6. `POST /v1/auth/logout` on Log Out.
+7. `POST /v1/auth/logout` on Log Out.
 
 ## 6. Modes: customer and driver
 

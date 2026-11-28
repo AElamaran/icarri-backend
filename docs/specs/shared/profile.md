@@ -32,6 +32,10 @@ can delete their account (required by the app stores).
 
 ## Rules
 
+- **Completing the profile:** a new user starts with `profile_complete: false` and no name. The first
+  `PATCH /v1/me` must include `full_name`; it creates the profile rows (and the driver profile in
+  `ONBOARDING` for users who signed up as Driver / Owner). Until then every `/v1/customer/*` and
+  `/v1/driver/*` endpoint, and the driver application, answers 403 `profile_incomplete`.
 - `GET /v1/me` returns `modes.customer` (always true for active users) and `modes.driver`: null for
   non-drivers, otherwise `{status, rating_avg, rating_count}`. The app shows the driver switch only
   when `modes.driver` exists, and driver features only when `status` is `APPROVED`.
@@ -54,6 +58,9 @@ can delete their account (required by the app stores).
 - **PROF-07** Given another user's address id, when they PATCH or DELETE it, then 404 `not_found`.
 - **PROF-08** Given a second HOME address, then 409 `conflict`.
 - **PROF-09** Given an active booking, when they request deletion, then 409 `invalid_state`; with none, then 202, status `PENDING_DELETION`, and all sessions are revoked.
+- **PROF-10** Given a new user (`profile_complete: false`), when they PATCH `/v1/me` with only `language`, then 422 naming `full_name`; with `full_name: "Ishan Fernando"`, then `profile_complete: true`, `display_name` "Ishan Fernando" and initials "IF".
+- **PROF-11** Given a user with an incomplete profile, when they call `/v1/customer/home` or `/v1/driver/home`, then 403 `profile_incomplete`; `/v1/me` still works.
+- **PROF-12** Given a new user who chose Driver / Owner, when they save their name, then `modes.driver.status` is `ONBOARDING`.
 
 ## Data
 

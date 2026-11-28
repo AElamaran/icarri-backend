@@ -293,8 +293,8 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
     patch:
       operationId: meUpdate
-      summary: Edit my name, email or language
-      description: Send only the fields to change. PROF-03, PROF-04.
+      summary: Edit my name, email or language (and complete the profile)
+      description: Send only the fields to change. While `profile_complete` is false, `full_name` is required; saving it completes the profile. PROF-03, PROF-04, PROF-10, PROF-12.
       tags: [Me]
       x-stage: L
       requestBody:
@@ -3260,7 +3260,7 @@ components:
       type: object
       description: |
         RFC 9457 problem details. Stable `code` values include: bad_request, unauthenticated,
-        session_revoked, forbidden, driver_not_approved, account_suspended, not_found,
+        session_revoked, forbidden, driver_not_approved, account_suspended, profile_incomplete, not_found,
         validation_failed, limit_reached, conflict, invalid_state, idempotency_key_reused,
         seat_unavailable, insufficient_seats, trip_overlap, insufficient_funds,
         active_request_exists, offer_unavailable, onboarding_incomplete, documents_not_approved,
@@ -3533,6 +3533,7 @@ components:
           email_hint: ish•••@mail.com
           language: en
           status: ACTIVE
+          profile_complete: true
           id_verified: true
           roles: [CUSTOMER]
           modes: {customer: true, driver: null}
@@ -3591,22 +3592,24 @@ components:
         email_hint: ish•••@mail.com
         language: en
         status: ACTIVE
+        profile_complete: true
         id_verified: true
         roles: [CUSTOMER]
         modes: {customer: true, driver: null}
         customer_rating: {rating_avg: 4.9, rating_count: 37}
       type: object
-      required: [id, full_name, display_name, initials, phone_hint, language, status, id_verified, roles, modes]
+      required: [id, full_name, display_name, initials, phone_hint, language, status, profile_complete, id_verified, roles, modes]
       properties:
         id: {type: string, format: uuid, example: 9b2d7c1e-4f3a-4b5c-8d6e-7f8091a2b3c4}
-        full_name: {type: string, example: Ishan Fernando}
+        full_name: {type: string, nullable: true, description: Null until the user saves their name after the first sign-in., example: Ishan Fernando}
         preferred_name: {type: string, nullable: true, example: Ishan}
-        display_name: {type: string, description: "Preferred name if set, otherwise the full name.", example: Ishan}
-        initials: {type: string, example: IF}
+        display_name: {type: string, description: "Preferred name, else the full name, else the phone hint.", example: Ishan}
+        initials: {type: string, description: Empty until the name is saved., example: IF}
         phone_hint: {type: string, example: +94 77 ••• 4567}
         email_hint: {type: string, nullable: true, example: ish•••@mail.com}
         language: {type: string, enum: [en, si, ta], example: en}
         status: {type: string, enum: [ACTIVE, SUSPENDED, PENDING_DELETION], example: ACTIVE}
+        profile_complete: {type: boolean, description: "False after the first sign-in: ask for the name and PATCH /v1/me. Customer and driver endpoints answer 403 profile_incomplete until then.", example: true}
         id_verified: {type: boolean, description: An approved NIC is on file., example: true}
         roles:
           type: array
