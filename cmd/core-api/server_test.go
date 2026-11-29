@@ -76,15 +76,15 @@ func newApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	idRepo := servicetest.NewRepository()
+	rec := &audit.Memory{}
 	idMod := identity.NewWithRepository(identity.Deps{
 		Config: identity.Config{OTPMode: "bypass", BypassCode: "1234", AppSessionTTL: 60 * 24 * time.Hour,
 			AppRefreshTTL: 30 * 24 * time.Hour, StaffSessionTTL: 12 * time.Hour, StaffRefreshTTL: 12 * time.Hour},
-		PII: cipher, Tokens: tokens, Limits: ratelimit.NewMemory(), Log: log,
+		PII: cipher, Tokens: tokens, Limits: ratelimit.NewMemory(), Log: log, Audit: rec,
 	}, idRepo)
 	objects := uploadstest.NewObjects()
 	files := uploads.New(objects, uploads.NewMemoryTickets(), ratelimit.NewMemory())
 	fleetRepo := fleettest.NewRepository()
-	rec := &audit.Memory{}
 	fleetMod := fleet.NewWithRepository(fleetRepo, files, rec)
 
 	// The real Payments service on an in-memory ledger, reached over HTTP with the generated
@@ -98,6 +98,7 @@ func newApp(t *testing.T) *app {
 	idMod.UseMe(profMod.Me)
 	fleetMod.UseNames(profMod)
 	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), profMod)
+	idMod.UseAudit(profMod, walletMod)
 	tripsRepo := tripstest.NewRepository()
 	tripsMod := trips.NewWithRepository(trips.DefaultConfig(), tripsRepo, trips.Deps{
 		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),

@@ -37,13 +37,14 @@ type VehicleType struct {
 	MaxCapacity     int
 	SeatSelection   bool
 	Active          bool
+	SortOrder       int
 }
 
-const vehicleTypeColumns = `code, name_en, name_si, name_ta, default_capacity, max_capacity, seat_selection, is_active`
+const vehicleTypeColumns = `code, name_en, name_si, name_ta, default_capacity, max_capacity, seat_selection, is_active, sort_order`
 
 func scanVehicleType(row pgx.Row) (VehicleType, error) {
 	var t VehicleType
-	err := row.Scan(&t.Code, &t.Name, &t.NameSi, &t.NameTa, &t.DefaultCapacity, &t.MaxCapacity, &t.SeatSelection, &t.Active)
+	err := row.Scan(&t.Code, &t.Name, &t.NameSi, &t.NameTa, &t.DefaultCapacity, &t.MaxCapacity, &t.SeatSelection, &t.Active, &t.SortOrder)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return VehicleType{}, ErrNotFound
 	}

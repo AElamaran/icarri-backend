@@ -208,6 +208,8 @@ Changes so far:
 - **2026-11-29:** every `/v1/me/*` operation and `GET /v1/admin/me` now list 403 (`account_suspended`
   for a suspended account). Additive; handle it like the other 403s.
 - **2026-11-30:** `GET /v1/admin/bookings` lists 503: refunded amounts come from the Payments service.
+- **2026-11-30:** `GET /v1/admin/audit-log` lists 503 (it merges the Payments service's log).
+  `subject_type` values are upper case (`DRIVER`, `PAYOUT`, `SOS_ALERT`, ...).
 
 ## 13. Done checklist for a screen
 

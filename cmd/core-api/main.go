@@ -96,13 +96,15 @@ func run() error {
 
 	// Modules. Identity builds the profile in its sign-in response, and profile reads accounts
 	// from identity, so they are linked after both exist.
+	// Staff actions are written to platform.audit_log in the same transaction.
+	auditLog := audit.New(pool)
 	identityMod := identity.New(identity.Deps{
 		Config: identity.Config{
 			OTPMode: cfg.Auth.OTPMode, BypassCode: cfg.Auth.OTPBypassCode,
 			AppSessionTTL: cfg.Auth.SessionTTL, AppRefreshTTL: cfg.Auth.RefreshTTL,
 			StaffSessionTTL: cfg.Auth.StaffRefreshTTL, StaffRefreshTTL: cfg.Auth.StaffRefreshTTL,
 		},
-		Pool: pool, PII: cipher, Tokens: tokens, Limits: ratelimit.NewRedis(rdb), Log: log,
+		Pool: pool, PII: cipher, Tokens: tokens, Limits: ratelimit.NewRedis(rdb), Log: log, Audit: auditLog,
 	})
 	objects, err := objectstore.New(objectstore.Config(cfg.ObjectStore))
 	if err != nil {
@@ -114,8 +116,6 @@ func run() error {
 	// not a readiness check: if Payments is down, only the money endpoints answer 503.
 	paymentsClient := wallet.NewPaymentsClient(&http.Client{Timeout: 10 * time.Second}, cfg.Payments.URL, cfg.Payments.Token)
 
-	// Staff actions are written to platform.audit_log in the same transaction.
-	auditLog := audit.New(pool)
 	fleetMod := fleet.New(pool, files, auditLog)
 	profileMod := profile.New(pool, profile.Deps{
 		Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files,
@@ -124,6 +124,7 @@ func run() error {
 	identityMod.UseMe(profileMod.Me)
 	fleetMod.UseNames(profileMod)
 	walletMod := wallet.New(paymentsClient, profileMod)
+	identityMod.UseAudit(profileMod, walletMod) // the audit view shows both databases' logs, with names
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient, Audit: auditLog})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
 	profileMod.UseShifts(dispatchMod) // suspending a driver takes them offline

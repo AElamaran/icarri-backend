@@ -95,6 +95,12 @@ service PaymentsService {
   // ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
   // same service and vehicle type then. Rates never change retroactively.
   rpc ScheduleCommissionRule(ScheduleCommissionRuleRequest) returns (ScheduleCommissionRuleResponse);
+
+  // ListAuditLog returns the service's audit entries, newest first; the Core API merges them with
+  // its own for the admin portal.
+  rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Money is an amount in the currency's minor unit: Rs. 850.00 is 85000 LKR.
@@ -546,4 +552,40 @@ message ScheduleCommissionRuleRequest {
 
 message ScheduleCommissionRuleResponse {
   CommissionRule rule = 1;
+}
+
+// ---------------------------------------------------------------- audit
+
+message AuditEntry {
+  int64 id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // Empty for the system.
+  string actor_user_id = 3;
+  // CUSTOMER, DRIVER, STAFF or SYSTEM.
+  string actor_kind = 4;
+  string action = 5;
+  string target_type = 6;
+  string target_id = 7;
+  optional string reason = 8;
+  optional string request_id = 9;
+}
+
+message ListAuditLogRequest {
+  // Filters; empty fields match everything. from and to bound occurred_at, [from, to).
+  string actor_user_id = 1;
+  string action = 2;
+  string target_type = 3;
+  string target_id = 4;
+  google.protobuf.Timestamp from = 5;
+  google.protobuf.Timestamp to = 6;
+  // The page: entries before `before`, or at that time with an id below before_id;
+  // before_inclusive takes every entry at that time.
+  google.protobuf.Timestamp before = 7;
+  int64 before_id = 8;
+  bool before_inclusive = 9;
+  int32 limit = 10;
+}
+
+message ListAuditLogResponse {
+  repeated AuditEntry items = 1;
 }

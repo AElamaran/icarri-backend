@@ -1,10 +1,12 @@
 package wallet
 
 import (
+	"context"
 	"net/http"
 
 	"connectrpc.com/connect"
 
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/rpc"
 	"github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1/paymentsv1connect"
@@ -32,3 +34,9 @@ func New(p Payments, names Names) *Module { return &Module{svc: service.New(p, n
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+
+// AuditEntries reads the Payments service's audit entries, newest first (the admin audit log
+// merges them with the Core API's).
+func (m *Module) AuditEntries(ctx context.Context, f audit.Filter, before *audit.Cursor, limit int) ([]audit.Stored, error) {
+	return m.svc.AuditEntries(ctx, f, before, limit)
+}

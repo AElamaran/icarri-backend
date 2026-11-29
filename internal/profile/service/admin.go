@@ -276,7 +276,7 @@ func (a *Admin) decide(ctx context.Context, userID uuid.UUID, from []string, to,
 				return err
 			}
 		}
-		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "driver", TargetID: userID.String(), Reason: reason,
+		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "DRIVER", TargetID: userID.String(), Reason: reason,
 			Before: map[string]string{"status": before}, After: map[string]string{"status": to}})
 	})
 	if errors.Is(err, repository.ErrStale) {
@@ -384,7 +384,7 @@ func (a *Admin) ReviewDocument(ctx context.Context, docID uuid.UUID, approve boo
 		if err := a.repo.ReviewDocument(ctx, docID, to, me, why); err != nil {
 			return err
 		}
-		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "driver_document", TargetID: docID.String(), Reason: why,
+		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "DRIVER_DOCUMENT", TargetID: docID.String(), Reason: why,
 			After: map[string]string{"status": to, "document_type": docType, "driver_id": owner.String()}})
 	})
 	if errors.Is(err, repository.ErrStale) {
@@ -426,7 +426,7 @@ func (a *Admin) Download(ctx context.Context, fileID uuid.UUID) (string, time.Ti
 		return "", time.Time{}, problem.ServiceUnavailable("Files are briefly unavailable. Please try again.").WithCause(err)
 	}
 	err = a.tx.InTx(ctx, func(ctx context.Context) error {
-		return a.deps.Audit.Record(ctx, audit.Entry{Action: "kyc.file.download", TargetType: "file", TargetID: fileID.String()})
+		return a.deps.Audit.Record(ctx, audit.Entry{Action: "kyc.file.download", TargetType: "FILE", TargetID: fileID.String()})
 	})
 	return url, a.now().Add(DownloadTTL), err
 }

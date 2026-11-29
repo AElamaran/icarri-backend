@@ -85,9 +85,51 @@ func (r *Repository) VehicleTypes(context.Context) ([]repository.VehicleType, er
 	defer r.mu.Unlock()
 	var out []repository.VehicleType
 	for _, code := range []string{"BIKE", "THREE_WHEELER", "CAR", "VAN", "BUS"} {
+		if r.Types[code].Active {
+			out = append(out, r.Types[code])
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) AllVehicleTypes(context.Context) ([]repository.VehicleType, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []repository.VehicleType
+	for _, code := range []string{"BIKE", "THREE_WHEELER", "CAR", "VAN", "BUS"} {
 		out = append(out, r.Types[code])
 	}
 	return out, nil
+}
+
+func (r *Repository) UpdateVehicleType(_ context.Context, code string, c repository.VehicleTypeChange) (repository.VehicleType, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.Types[code]
+	if !ok {
+		return repository.VehicleType{}, repository.ErrNotFound
+	}
+	set := func(dst *string, v *string) {
+		if v != nil {
+			*dst = *v
+		}
+	}
+	set(&t.Name, c.Name)
+	set(&t.NameSi, c.NameSi)
+	set(&t.NameTa, c.NameTa)
+	for _, f := range []struct {
+		dst *int
+		v   *int
+	}{{&t.DefaultCapacity, c.DefaultCapacity}, {&t.MaxCapacity, c.MaxCap}, {&t.SortOrder, c.SortOrder}} {
+		if f.v != nil {
+			*f.dst = *f.v
+		}
+	}
+	if c.Active != nil {
+		t.Active = *c.Active
+	}
+	r.Types[code] = t
+	return t, nil
 }
 
 func (r *Repository) PlateTaken(_ context.Context, plate string) (bool, error) {

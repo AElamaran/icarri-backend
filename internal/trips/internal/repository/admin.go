@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -136,3 +137,118 @@ func (r *Repository) sosChange(ctx context.Context, id uuid.UUID, sql string, ar
 	}
 	return ErrStale
 }
+
+// AdminPlace is a place with what staff edit.
+type AdminPlace struct {
+	Place
+	ParentID *int32
+	Slug     string
+	Rank     int
+	Active   bool
+}
+
+const adminPlaceSelect = `
+	SELECT p.id, p.name_en, p.name_si, p.name_ta, p.kind, parent.name_en, ST_Y(p.centroid::geometry), ST_X(p.centroid::geometry),
+	       p.parent_id, p.slug, p.popularity_rank, p.is_active
+	  FROM ref.places p LEFT JOIN ref.places parent ON parent.id = p.parent_id`
+
+func scanAdminPlace(row pgx.Row) (AdminPlace, error) {
+	var p AdminPlace
+	err := row.Scan(&p.ID, &p.Name, &p.NameSi, &p.NameTa, &p.Kind, &p.ParentName, &p.Lat, &p.Lng, &p.ParentID, &p.Slug, &p.Rank, &p.Active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AdminPlace{}, ErrNotFound
+	}
+	return p, err
+}
+
+// AdminPlaces returns places, inactive ones too, by id; query matches part of the English name.
+func (r *Repository) AdminPlaces(ctx context.Context, query *string, after int32, limit int) ([]AdminPlace, error) {
+	var pattern *string
+	if query != nil {
+		p := "%" + likeEscape(*query) + "%"
+		pattern = &p
+	}
+	rows, err := db.Q(ctx, r.pool).Query(ctx, adminPlaceSelect+`
+		 WHERE ($1::text IS NULL OR p.name_en ILIKE $1) AND p.id > $2
+		 ORDER BY p.id LIMIT $3`, pattern, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AdminPlace, error) { return scanAdminPlace(r) })
+}
+
+// AdminPlace returns one place, or ErrNotFound.
+func (r *Repository) AdminPlace(ctx context.Context, id int32) (AdminPlace, error) {
+	return scanAdminPlace(db.Q(ctx, r.pool).QueryRow(ctx, adminPlaceSelect+` WHERE p.id = $1`, id))
+}
+
+// PlaceAncestors returns the place and every place above it.
+func (r *Repository) PlaceAncestors(ctx context.Context, id int32) ([]int32, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `
+		WITH RECURSIVE up AS (
+		    SELECT id, parent_id FROM ref.places WHERE id = $1
+		    UNION
+		    SELECT p.id, p.parent_id FROM ref.places p JOIN up ON p.id = up.parent_id)
+		SELECT id FROM up`, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[int32])
+}
+
+// PlaceFields are a place's editable fields; nil means "leave as it is" on an update.
+type PlaceFields struct {
+	Name      *string
+	SetNameSi bool
+	NameSi    *string
+	SetNameTa bool
+	NameTa    *string
+	Kind      *string // create only
+	Slug      *string // create only
+	SetParent bool
+	ParentID  *int32
+	Lat, Lng  *float64 // together
+	Rank      *int
+	Active    *bool
+}
+
+// CreatePlace adds a place and returns its id. ErrDuplicate when the slug is taken.
+func (r *Repository) CreatePlace(ctx context.Context, f PlaceFields) (int32, error) {
+	rank := 0
+	if f.Rank != nil {
+		rank = *f.Rank
+	}
+	var id int32
+	err := db.Q(ctx, r.pool).QueryRow(ctx, `
+		INSERT INTO ref.places (name_en, name_si, name_ta, kind, slug, parent_id, centroid, popularity_rank)
+		VALUES ($1, $2, $3, $4, $5, $6, ST_SetSRID(ST_MakePoint($8, $7), 4326)::geography, $9)
+		RETURNING id`, f.Name, f.NameSi, f.NameTa, f.Kind, f.Slug, f.ParentID, f.Lat, f.Lng, rank).Scan(&id)
+	if c, ok := db.ConstraintError(err, db.CodeUniqueViolation); ok && c == "places_slug_key" {
+		return 0, ErrDuplicate
+	}
+	return id, err
+}
+
+// UpdatePlace applies the fields to the place. ErrNotFound when there is none.
+func (r *Repository) UpdatePlace(ctx context.Context, id int32, f PlaceFields) error {
+	tag, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE ref.places
+		   SET name_en = coalesce($2, name_en),
+		       name_si = CASE WHEN $3 THEN $4 ELSE name_si END,
+		       name_ta = CASE WHEN $5 THEN $6 ELSE name_ta END,
+		       parent_id = CASE WHEN $7 THEN $8 ELSE parent_id END,
+		       centroid = CASE WHEN $9::float8 IS NULL THEN centroid ELSE ST_SetSRID(ST_MakePoint($10, $9), 4326)::geography END,
+		       popularity_rank = coalesce($11, popularity_rank),
+		       is_active = coalesce($12, is_active)
+		 WHERE id = $1`, id, f.Name, f.SetNameSi, f.NameSi, f.SetNameTa, f.NameTa, f.SetParent, f.ParentID, f.Lat, f.Lng, f.Rank, f.Active)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// likeEscape escapes LIKE wildcards in user input (likePrefix without the trailing %).
+func likeEscape(s string) string { return strings.TrimSuffix(likePrefix(s), "%") }

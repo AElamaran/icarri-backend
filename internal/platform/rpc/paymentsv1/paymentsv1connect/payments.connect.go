@@ -103,6 +103,9 @@ const (
 	// PaymentsServiceScheduleCommissionRuleProcedure is the fully-qualified name of the
 	// PaymentsService's ScheduleCommissionRule RPC.
 	PaymentsServiceScheduleCommissionRuleProcedure = "/msr.payments.v1.PaymentsService/ScheduleCommissionRule"
+	// PaymentsServiceListAuditLogProcedure is the fully-qualified name of the PaymentsService's
+	// ListAuditLog RPC.
+	PaymentsServiceListAuditLogProcedure = "/msr.payments.v1.PaymentsService/ListAuditLog"
 )
 
 // PaymentsServiceClient is a client for the msr.payments.v1.PaymentsService service.
@@ -160,6 +163,9 @@ type PaymentsServiceClient interface {
 	// ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
 	// same service and vehicle type then. Rates never change retroactively.
 	ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error)
+	// ListAuditLog returns the service's audit entries, newest first; the Core API merges them with
+	// its own for the admin portal.
+	ListAuditLog(context.Context, *connect.Request[paymentsv1.ListAuditLogRequest]) (*connect.Response[paymentsv1.ListAuditLogResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the msr.payments.v1.PaymentsService service. By
@@ -309,6 +315,13 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("ScheduleCommissionRule")),
 			connect.WithClientOptions(opts...),
 		),
+		listAuditLog: connect.NewClient[paymentsv1.ListAuditLogRequest, paymentsv1.ListAuditLogResponse](
+			httpClient,
+			baseURL+PaymentsServiceListAuditLogProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListAuditLog")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -335,6 +348,7 @@ type paymentsServiceClient struct {
 	getBookingRefunds      *connect.Client[paymentsv1.GetBookingRefundsRequest, paymentsv1.GetBookingRefundsResponse]
 	listCommissionRules    *connect.Client[paymentsv1.ListCommissionRulesRequest, paymentsv1.ListCommissionRulesResponse]
 	scheduleCommissionRule *connect.Client[paymentsv1.ScheduleCommissionRuleRequest, paymentsv1.ScheduleCommissionRuleResponse]
+	listAuditLog           *connect.Client[paymentsv1.ListAuditLogRequest, paymentsv1.ListAuditLogResponse]
 }
 
 // GetWallet calls msr.payments.v1.PaymentsService.GetWallet.
@@ -442,6 +456,11 @@ func (c *paymentsServiceClient) ScheduleCommissionRule(ctx context.Context, req 
 	return c.scheduleCommissionRule.CallUnary(ctx, req)
 }
 
+// ListAuditLog calls msr.payments.v1.PaymentsService.ListAuditLog.
+func (c *paymentsServiceClient) ListAuditLog(ctx context.Context, req *connect.Request[paymentsv1.ListAuditLogRequest]) (*connect.Response[paymentsv1.ListAuditLogResponse], error) {
+	return c.listAuditLog.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the msr.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// GetWallet returns a user's balance and top-up limits. A user without a wallet has zero.
@@ -497,6 +516,9 @@ type PaymentsServiceHandler interface {
 	// ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
 	// same service and vehicle type then. Rates never change retroactively.
 	ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error)
+	// ListAuditLog returns the service's audit entries, newest first; the Core API merges them with
+	// its own for the admin portal.
+	ListAuditLog(context.Context, *connect.Request[paymentsv1.ListAuditLogRequest]) (*connect.Response[paymentsv1.ListAuditLogResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -642,6 +664,13 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("ScheduleCommissionRule")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceListAuditLogHandler := connect.NewUnaryHandler(
+		PaymentsServiceListAuditLogProcedure,
+		svc.ListAuditLog,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListAuditLog")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/msr.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceGetWalletProcedure:
@@ -686,6 +715,8 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceListCommissionRulesHandler.ServeHTTP(w, r)
 		case PaymentsServiceScheduleCommissionRuleProcedure:
 			paymentsServiceScheduleCommissionRuleHandler.ServeHTTP(w, r)
+		case PaymentsServiceListAuditLogProcedure:
+			paymentsServiceListAuditLogHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -777,4 +808,8 @@ func (UnimplementedPaymentsServiceHandler) ListCommissionRules(context.Context, 
 
 func (UnimplementedPaymentsServiceHandler) ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ScheduleCommissionRule is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListAuditLog(context.Context, *connect.Request[paymentsv1.ListAuditLogRequest]) (*connect.Response[paymentsv1.ListAuditLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ListAuditLog is not implemented"))
 }

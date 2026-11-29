@@ -3931,6 +3931,279 @@ func (x *ScheduleCommissionRuleResponse) GetRule() *CommissionRule {
 	return nil
 }
 
+type AuditEntry struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	OccurredAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	// Empty for the system.
+	ActorUserId string `protobuf:"bytes,3,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	// CUSTOMER, DRIVER, STAFF or SYSTEM.
+	ActorKind     string  `protobuf:"bytes,4,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	Action        string  `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	TargetType    string  `protobuf:"bytes,6,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
+	TargetId      string  `protobuf:"bytes,7,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	Reason        *string `protobuf:"bytes,8,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	RequestId     *string `protobuf:"bytes,9,opt,name=request_id,json=requestId,proto3,oneof" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditEntry) Reset() {
+	*x = AuditEntry{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditEntry) ProtoMessage() {}
+
+func (x *AuditEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditEntry.ProtoReflect.Descriptor instead.
+func (*AuditEntry) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *AuditEntry) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *AuditEntry) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *AuditEntry) GetActorUserId() string {
+	if x != nil {
+		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetActorKind() string {
+	if x != nil {
+		return x.ActorKind
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetTargetType() string {
+	if x != nil {
+		return x.TargetType
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetRequestId() string {
+	if x != nil && x.RequestId != nil {
+		return *x.RequestId
+	}
+	return ""
+}
+
+type ListAuditLogRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Filters; empty fields match everything. from and to bound occurred_at, [from, to).
+	ActorUserId string                 `protobuf:"bytes,1,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	Action      string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	TargetType  string                 `protobuf:"bytes,3,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
+	TargetId    string                 `protobuf:"bytes,4,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	From        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
+	To          *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=to,proto3" json:"to,omitempty"`
+	// The page: entries before `before`, or at that time with an id below before_id;
+	// before_inclusive takes every entry at that time.
+	Before          *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=before,proto3" json:"before,omitempty"`
+	BeforeId        int64                  `protobuf:"varint,8,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
+	BeforeInclusive bool                   `protobuf:"varint,9,opt,name=before_inclusive,json=beforeInclusive,proto3" json:"before_inclusive,omitempty"`
+	Limit           int32                  `protobuf:"varint,10,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListAuditLogRequest) Reset() {
+	*x = ListAuditLogRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditLogRequest) ProtoMessage() {}
+
+func (x *ListAuditLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditLogRequest.ProtoReflect.Descriptor instead.
+func (*ListAuditLogRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ListAuditLogRequest) GetActorUserId() string {
+	if x != nil {
+		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *ListAuditLogRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ListAuditLogRequest) GetTargetType() string {
+	if x != nil {
+		return x.TargetType
+	}
+	return ""
+}
+
+func (x *ListAuditLogRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ListAuditLogRequest) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *ListAuditLogRequest) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+func (x *ListAuditLogRequest) GetBefore() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Before
+	}
+	return nil
+}
+
+func (x *ListAuditLogRequest) GetBeforeId() int64 {
+	if x != nil {
+		return x.BeforeId
+	}
+	return 0
+}
+
+func (x *ListAuditLogRequest) GetBeforeInclusive() bool {
+	if x != nil {
+		return x.BeforeInclusive
+	}
+	return false
+}
+
+func (x *ListAuditLogRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListAuditLogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*AuditEntry          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditLogResponse) Reset() {
+	*x = ListAuditLogResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditLogResponse) ProtoMessage() {}
+
+func (x *ListAuditLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditLogResponse.ProtoReflect.Descriptor instead.
+func (*ListAuditLogResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *ListAuditLogResponse) GetItems() []*AuditEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_msr_payments_v1_payments_proto protoreflect.FileDescriptor
 
 const file_msr_payments_v1_payments_proto_rawDesc = "" +
@@ -4195,7 +4468,39 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\x0eeffective_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\reffectiveFrom\x12\"\n" +
 	"\rstaff_user_id\x18\x05 \x01(\tR\vstaffUserId\"U\n" +
 	"\x1eScheduleCommissionRuleResponse\x123\n" +
-	"\x04rule\x18\x01 \x01(\v2\x1f.msr.payments.v1.CommissionRuleR\x04rule*a\n" +
+	"\x04rule\x18\x01 \x01(\v2\x1f.msr.payments.v1.CommissionRuleR\x04rule\"\xcd\x02\n" +
+	"\n" +
+	"AuditEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\"\n" +
+	"\ractor_user_id\x18\x03 \x01(\tR\vactorUserId\x12\x1d\n" +
+	"\n" +
+	"actor_kind\x18\x04 \x01(\tR\tactorKind\x12\x16\n" +
+	"\x06action\x18\x05 \x01(\tR\x06action\x12\x1f\n" +
+	"\vtarget_type\x18\x06 \x01(\tR\n" +
+	"targetType\x12\x1b\n" +
+	"\ttarget_id\x18\a \x01(\tR\btargetId\x12\x1b\n" +
+	"\x06reason\x18\b \x01(\tH\x00R\x06reason\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"request_id\x18\t \x01(\tH\x01R\trequestId\x88\x01\x01B\t\n" +
+	"\a_reasonB\r\n" +
+	"\v_request_id\"\xfd\x02\n" +
+	"\x13ListAuditLogRequest\x12\"\n" +
+	"\ractor_user_id\x18\x01 \x01(\tR\vactorUserId\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
+	"\vtarget_type\x18\x03 \x01(\tR\n" +
+	"targetType\x12\x1b\n" +
+	"\ttarget_id\x18\x04 \x01(\tR\btargetId\x12.\n" +
+	"\x04from\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x122\n" +
+	"\x06before\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x06before\x12\x1b\n" +
+	"\tbefore_id\x18\b \x01(\x03R\bbeforeId\x12)\n" +
+	"\x10before_inclusive\x18\t \x01(\bR\x0fbeforeInclusive\x12\x14\n" +
+	"\x05limit\x18\n" +
+	" \x01(\x05R\x05limit\"I\n" +
+	"\x14ListAuditLogResponse\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.msr.payments.v1.AuditEntryR\x05items*a\n" +
 	"\fWalletStatus\x12\x1d\n" +
 	"\x19WALLET_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14WALLET_STATUS_ACTIVE\x10\x01\x12\x18\n" +
@@ -4254,7 +4559,7 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\x12PAYOUT_STATUS_SENT\x10\x04\x12\x16\n" +
 	"\x12PAYOUT_STATUS_PAID\x10\x05\x12\x18\n" +
 	"\x14PAYOUT_STATUS_FAILED\x10\x06\x12\x1b\n" +
-	"\x17PAYOUT_STATUS_CANCELLED\x10\a2\xa4\x11\n" +
+	"\x17PAYOUT_STATUS_CANCELLED\x10\a2\x86\x12\n" +
 	"\x0fPaymentsService\x12W\n" +
 	"\tGetWallet\x12!.msr.payments.v1.GetWalletRequest\x1a\".msr.payments.v1.GetWalletResponse\"\x03\x90\x02\x01\x12~\n" +
 	"\x16ListWalletTransactions\x12..msr.payments.v1.ListWalletTransactionsRequest\x1a/.msr.payments.v1.ListWalletTransactionsResponse\"\x03\x90\x02\x01\x12X\n" +
@@ -4276,7 +4581,8 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\rRefundBooking\x12%.msr.payments.v1.RefundBookingRequest\x1a&.msr.payments.v1.RefundBookingResponse\x12o\n" +
 	"\x11GetBookingRefunds\x12).msr.payments.v1.GetBookingRefundsRequest\x1a*.msr.payments.v1.GetBookingRefundsResponse\"\x03\x90\x02\x01\x12u\n" +
 	"\x13ListCommissionRules\x12+.msr.payments.v1.ListCommissionRulesRequest\x1a,.msr.payments.v1.ListCommissionRulesResponse\"\x03\x90\x02\x01\x12y\n" +
-	"\x16ScheduleCommissionRule\x12..msr.payments.v1.ScheduleCommissionRuleRequest\x1a/.msr.payments.v1.ScheduleCommissionRuleResponseBNZLgithub.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1;paymentsv1b\x06proto3"
+	"\x16ScheduleCommissionRule\x12..msr.payments.v1.ScheduleCommissionRuleRequest\x1a/.msr.payments.v1.ScheduleCommissionRuleResponse\x12`\n" +
+	"\fListAuditLog\x12$.msr.payments.v1.ListAuditLogRequest\x1a%.msr.payments.v1.ListAuditLogResponse\"\x03\x90\x02\x01BNZLgithub.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1;paymentsv1b\x06proto3"
 
 var (
 	file_msr_payments_v1_payments_proto_rawDescOnce sync.Once
@@ -4291,7 +4597,7 @@ func file_msr_payments_v1_payments_proto_rawDescGZIP() []byte {
 }
 
 var file_msr_payments_v1_payments_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_msr_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_msr_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_msr_payments_v1_payments_proto_goTypes = []any{
 	(WalletStatus)(0),                      // 0: msr.payments.v1.WalletStatus
 	(TransactionType)(0),                   // 1: msr.payments.v1.TransactionType
@@ -4358,132 +4664,142 @@ var file_msr_payments_v1_payments_proto_goTypes = []any{
 	(*ListCommissionRulesResponse)(nil),    // 62: msr.payments.v1.ListCommissionRulesResponse
 	(*ScheduleCommissionRuleRequest)(nil),  // 63: msr.payments.v1.ScheduleCommissionRuleRequest
 	(*ScheduleCommissionRuleResponse)(nil), // 64: msr.payments.v1.ScheduleCommissionRuleResponse
-	nil,                                    // 65: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
-	(*timestamppb.Timestamp)(nil),          // 66: google.protobuf.Timestamp
+	(*AuditEntry)(nil),                     // 65: msr.payments.v1.AuditEntry
+	(*ListAuditLogRequest)(nil),            // 66: msr.payments.v1.ListAuditLogRequest
+	(*ListAuditLogResponse)(nil),           // 67: msr.payments.v1.ListAuditLogResponse
+	nil,                                    // 68: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
+	(*timestamppb.Timestamp)(nil),          // 69: google.protobuf.Timestamp
 }
 var file_msr_payments_v1_payments_proto_depIdxs = []int32{
-	13, // 0: msr.payments.v1.Error.fields:type_name -> msr.payments.v1.FieldViolation
-	11, // 1: msr.payments.v1.GetWalletResponse.balance:type_name -> msr.payments.v1.Money
-	0,  // 2: msr.payments.v1.GetWalletResponse.status:type_name -> msr.payments.v1.WalletStatus
-	11, // 3: msr.payments.v1.GetWalletResponse.min_top_up:type_name -> msr.payments.v1.Money
-	11, // 4: msr.payments.v1.GetWalletResponse.max_top_up:type_name -> msr.payments.v1.Money
-	11, // 5: msr.payments.v1.GetWalletResponse.max_balance:type_name -> msr.payments.v1.Money
-	3,  // 6: msr.payments.v1.Reference.type:type_name -> msr.payments.v1.ReferenceType
-	1,  // 7: msr.payments.v1.WalletTransaction.type:type_name -> msr.payments.v1.TransactionType
-	2,  // 8: msr.payments.v1.WalletTransaction.direction:type_name -> msr.payments.v1.Direction
-	11, // 9: msr.payments.v1.WalletTransaction.amount:type_name -> msr.payments.v1.Money
-	11, // 10: msr.payments.v1.WalletTransaction.balance_after:type_name -> msr.payments.v1.Money
-	16, // 11: msr.payments.v1.WalletTransaction.reference:type_name -> msr.payments.v1.Reference
-	66, // 12: msr.payments.v1.WalletTransaction.occurred_at:type_name -> google.protobuf.Timestamp
-	17, // 13: msr.payments.v1.ListWalletTransactionsResponse.items:type_name -> msr.payments.v1.WalletTransaction
-	4,  // 14: msr.payments.v1.TopUp.status:type_name -> msr.payments.v1.TopUpStatus
-	11, // 15: msr.payments.v1.TopUp.amount:type_name -> msr.payments.v1.Money
-	66, // 16: msr.payments.v1.TopUp.expires_at:type_name -> google.protobuf.Timestamp
-	66, // 17: msr.payments.v1.TopUp.created_at:type_name -> google.protobuf.Timestamp
-	11, // 18: msr.payments.v1.CreateTopUpRequest.amount:type_name -> msr.payments.v1.Money
-	20, // 19: msr.payments.v1.CreateTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
-	20, // 20: msr.payments.v1.GetTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
-	11, // 21: msr.payments.v1.Ride.fare:type_name -> msr.payments.v1.Money
-	5,  // 22: msr.payments.v1.Ride.service_type:type_name -> msr.payments.v1.ServiceType
-	66, // 23: msr.payments.v1.Ride.earned_at:type_name -> google.protobuf.Timestamp
-	5,  // 24: msr.payments.v1.EarningItem.service_type:type_name -> msr.payments.v1.ServiceType
-	6,  // 25: msr.payments.v1.EarningItem.collection_method:type_name -> msr.payments.v1.CollectionMethod
-	11, // 26: msr.payments.v1.EarningItem.gross:type_name -> msr.payments.v1.Money
-	11, // 27: msr.payments.v1.EarningItem.commission:type_name -> msr.payments.v1.Money
-	11, // 28: msr.payments.v1.EarningItem.net:type_name -> msr.payments.v1.Money
-	66, // 29: msr.payments.v1.EarningItem.earned_at:type_name -> google.protobuf.Timestamp
-	25, // 30: msr.payments.v1.PayBookingFromWalletRequest.ride:type_name -> msr.payments.v1.Ride
-	11, // 31: msr.payments.v1.PayBookingFromWalletResponse.wallet_balance:type_name -> msr.payments.v1.Money
-	26, // 32: msr.payments.v1.PayBookingFromWalletResponse.earning:type_name -> msr.payments.v1.EarningItem
-	25, // 33: msr.payments.v1.RecordCashPaymentRequest.ride:type_name -> msr.payments.v1.Ride
-	7,  // 34: msr.payments.v1.RecordCashPaymentRequest.method:type_name -> msr.payments.v1.CashMethod
-	26, // 35: msr.payments.v1.RecordCashPaymentResponse.earning:type_name -> msr.payments.v1.EarningItem
-	11, // 36: msr.payments.v1.GetEarningsResponse.gross:type_name -> msr.payments.v1.Money
-	11, // 37: msr.payments.v1.GetEarningsResponse.commission:type_name -> msr.payments.v1.Money
-	11, // 38: msr.payments.v1.GetEarningsResponse.net:type_name -> msr.payments.v1.Money
-	11, // 39: msr.payments.v1.GetEarningsResponse.cash_commission_owed:type_name -> msr.payments.v1.Money
-	11, // 40: msr.payments.v1.GetEarningsResponse.available_for_payout:type_name -> msr.payments.v1.Money
-	26, // 41: msr.payments.v1.GetEarningsResponse.items:type_name -> msr.payments.v1.EarningItem
-	8,  // 42: msr.payments.v1.PayoutAccount.status:type_name -> msr.payments.v1.PayoutAccountStatus
-	66, // 43: msr.payments.v1.PayoutAccount.payouts_allowed_after:type_name -> google.protobuf.Timestamp
-	33, // 44: msr.payments.v1.GetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
-	33, // 45: msr.payments.v1.SetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
-	9,  // 46: msr.payments.v1.Payout.kind:type_name -> msr.payments.v1.PayoutKind
-	11, // 47: msr.payments.v1.Payout.amount:type_name -> msr.payments.v1.Money
-	10, // 48: msr.payments.v1.Payout.status:type_name -> msr.payments.v1.PayoutStatus
-	66, // 49: msr.payments.v1.Payout.requested_at:type_name -> google.protobuf.Timestamp
-	66, // 50: msr.payments.v1.Payout.paid_at:type_name -> google.protobuf.Timestamp
-	38, // 51: msr.payments.v1.ListPayoutsResponse.items:type_name -> msr.payments.v1.Payout
-	11, // 52: msr.payments.v1.RequestPayoutRequest.amount:type_name -> msr.payments.v1.Money
-	38, // 53: msr.payments.v1.RequestPayoutResponse.payout:type_name -> msr.payments.v1.Payout
-	38, // 54: msr.payments.v1.StaffPayout.payout:type_name -> msr.payments.v1.Payout
-	33, // 55: msr.payments.v1.StaffPayout.account:type_name -> msr.payments.v1.PayoutAccount
-	10, // 56: msr.payments.v1.ListPayoutQueueRequest.status:type_name -> msr.payments.v1.PayoutStatus
-	43, // 57: msr.payments.v1.ListPayoutQueueResponse.items:type_name -> msr.payments.v1.StaffPayout
-	43, // 58: msr.payments.v1.ApprovePayoutResponse.payout:type_name -> msr.payments.v1.StaffPayout
-	43, // 59: msr.payments.v1.MarkPayoutSentResponse.payout:type_name -> msr.payments.v1.StaffPayout
-	43, // 60: msr.payments.v1.MarkPayoutPaidResponse.payout:type_name -> msr.payments.v1.StaffPayout
-	43, // 61: msr.payments.v1.MarkPayoutFailedResponse.payout:type_name -> msr.payments.v1.StaffPayout
-	33, // 62: msr.payments.v1.VerifyPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
-	11, // 63: msr.payments.v1.RefundBookingRequest.amount:type_name -> msr.payments.v1.Money
-	11, // 64: msr.payments.v1.RefundBookingResponse.refunded:type_name -> msr.payments.v1.Money
-	11, // 65: msr.payments.v1.RefundBookingResponse.wallet_balance:type_name -> msr.payments.v1.Money
-	65, // 66: msr.payments.v1.GetBookingRefundsResponse.refunded:type_name -> msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
-	5,  // 67: msr.payments.v1.CommissionRule.service_type:type_name -> msr.payments.v1.ServiceType
-	66, // 68: msr.payments.v1.CommissionRule.effective_from:type_name -> google.protobuf.Timestamp
-	66, // 69: msr.payments.v1.CommissionRule.effective_until:type_name -> google.protobuf.Timestamp
-	60, // 70: msr.payments.v1.ListCommissionRulesResponse.items:type_name -> msr.payments.v1.CommissionRule
-	5,  // 71: msr.payments.v1.ScheduleCommissionRuleRequest.service_type:type_name -> msr.payments.v1.ServiceType
-	66, // 72: msr.payments.v1.ScheduleCommissionRuleRequest.effective_from:type_name -> google.protobuf.Timestamp
-	60, // 73: msr.payments.v1.ScheduleCommissionRuleResponse.rule:type_name -> msr.payments.v1.CommissionRule
-	11, // 74: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry.value:type_name -> msr.payments.v1.Money
-	14, // 75: msr.payments.v1.PaymentsService.GetWallet:input_type -> msr.payments.v1.GetWalletRequest
-	18, // 76: msr.payments.v1.PaymentsService.ListWalletTransactions:input_type -> msr.payments.v1.ListWalletTransactionsRequest
-	21, // 77: msr.payments.v1.PaymentsService.CreateTopUp:input_type -> msr.payments.v1.CreateTopUpRequest
-	23, // 78: msr.payments.v1.PaymentsService.GetTopUp:input_type -> msr.payments.v1.GetTopUpRequest
-	27, // 79: msr.payments.v1.PaymentsService.PayBookingFromWallet:input_type -> msr.payments.v1.PayBookingFromWalletRequest
-	29, // 80: msr.payments.v1.PaymentsService.RecordCashPayment:input_type -> msr.payments.v1.RecordCashPaymentRequest
-	31, // 81: msr.payments.v1.PaymentsService.GetEarnings:input_type -> msr.payments.v1.GetEarningsRequest
-	34, // 82: msr.payments.v1.PaymentsService.GetPayoutAccount:input_type -> msr.payments.v1.GetPayoutAccountRequest
-	36, // 83: msr.payments.v1.PaymentsService.SetPayoutAccount:input_type -> msr.payments.v1.SetPayoutAccountRequest
-	39, // 84: msr.payments.v1.PaymentsService.ListPayouts:input_type -> msr.payments.v1.ListPayoutsRequest
-	41, // 85: msr.payments.v1.PaymentsService.RequestPayout:input_type -> msr.payments.v1.RequestPayoutRequest
-	44, // 86: msr.payments.v1.PaymentsService.ListPayoutQueue:input_type -> msr.payments.v1.ListPayoutQueueRequest
-	46, // 87: msr.payments.v1.PaymentsService.ApprovePayout:input_type -> msr.payments.v1.ApprovePayoutRequest
-	48, // 88: msr.payments.v1.PaymentsService.MarkPayoutSent:input_type -> msr.payments.v1.MarkPayoutSentRequest
-	50, // 89: msr.payments.v1.PaymentsService.MarkPayoutPaid:input_type -> msr.payments.v1.MarkPayoutPaidRequest
-	52, // 90: msr.payments.v1.PaymentsService.MarkPayoutFailed:input_type -> msr.payments.v1.MarkPayoutFailedRequest
-	54, // 91: msr.payments.v1.PaymentsService.VerifyPayoutAccount:input_type -> msr.payments.v1.VerifyPayoutAccountRequest
-	56, // 92: msr.payments.v1.PaymentsService.RefundBooking:input_type -> msr.payments.v1.RefundBookingRequest
-	58, // 93: msr.payments.v1.PaymentsService.GetBookingRefunds:input_type -> msr.payments.v1.GetBookingRefundsRequest
-	61, // 94: msr.payments.v1.PaymentsService.ListCommissionRules:input_type -> msr.payments.v1.ListCommissionRulesRequest
-	63, // 95: msr.payments.v1.PaymentsService.ScheduleCommissionRule:input_type -> msr.payments.v1.ScheduleCommissionRuleRequest
-	15, // 96: msr.payments.v1.PaymentsService.GetWallet:output_type -> msr.payments.v1.GetWalletResponse
-	19, // 97: msr.payments.v1.PaymentsService.ListWalletTransactions:output_type -> msr.payments.v1.ListWalletTransactionsResponse
-	22, // 98: msr.payments.v1.PaymentsService.CreateTopUp:output_type -> msr.payments.v1.CreateTopUpResponse
-	24, // 99: msr.payments.v1.PaymentsService.GetTopUp:output_type -> msr.payments.v1.GetTopUpResponse
-	28, // 100: msr.payments.v1.PaymentsService.PayBookingFromWallet:output_type -> msr.payments.v1.PayBookingFromWalletResponse
-	30, // 101: msr.payments.v1.PaymentsService.RecordCashPayment:output_type -> msr.payments.v1.RecordCashPaymentResponse
-	32, // 102: msr.payments.v1.PaymentsService.GetEarnings:output_type -> msr.payments.v1.GetEarningsResponse
-	35, // 103: msr.payments.v1.PaymentsService.GetPayoutAccount:output_type -> msr.payments.v1.GetPayoutAccountResponse
-	37, // 104: msr.payments.v1.PaymentsService.SetPayoutAccount:output_type -> msr.payments.v1.SetPayoutAccountResponse
-	40, // 105: msr.payments.v1.PaymentsService.ListPayouts:output_type -> msr.payments.v1.ListPayoutsResponse
-	42, // 106: msr.payments.v1.PaymentsService.RequestPayout:output_type -> msr.payments.v1.RequestPayoutResponse
-	45, // 107: msr.payments.v1.PaymentsService.ListPayoutQueue:output_type -> msr.payments.v1.ListPayoutQueueResponse
-	47, // 108: msr.payments.v1.PaymentsService.ApprovePayout:output_type -> msr.payments.v1.ApprovePayoutResponse
-	49, // 109: msr.payments.v1.PaymentsService.MarkPayoutSent:output_type -> msr.payments.v1.MarkPayoutSentResponse
-	51, // 110: msr.payments.v1.PaymentsService.MarkPayoutPaid:output_type -> msr.payments.v1.MarkPayoutPaidResponse
-	53, // 111: msr.payments.v1.PaymentsService.MarkPayoutFailed:output_type -> msr.payments.v1.MarkPayoutFailedResponse
-	55, // 112: msr.payments.v1.PaymentsService.VerifyPayoutAccount:output_type -> msr.payments.v1.VerifyPayoutAccountResponse
-	57, // 113: msr.payments.v1.PaymentsService.RefundBooking:output_type -> msr.payments.v1.RefundBookingResponse
-	59, // 114: msr.payments.v1.PaymentsService.GetBookingRefunds:output_type -> msr.payments.v1.GetBookingRefundsResponse
-	62, // 115: msr.payments.v1.PaymentsService.ListCommissionRules:output_type -> msr.payments.v1.ListCommissionRulesResponse
-	64, // 116: msr.payments.v1.PaymentsService.ScheduleCommissionRule:output_type -> msr.payments.v1.ScheduleCommissionRuleResponse
-	96, // [96:117] is the sub-list for method output_type
-	75, // [75:96] is the sub-list for method input_type
-	75, // [75:75] is the sub-list for extension type_name
-	75, // [75:75] is the sub-list for extension extendee
-	0,  // [0:75] is the sub-list for field type_name
+	13,  // 0: msr.payments.v1.Error.fields:type_name -> msr.payments.v1.FieldViolation
+	11,  // 1: msr.payments.v1.GetWalletResponse.balance:type_name -> msr.payments.v1.Money
+	0,   // 2: msr.payments.v1.GetWalletResponse.status:type_name -> msr.payments.v1.WalletStatus
+	11,  // 3: msr.payments.v1.GetWalletResponse.min_top_up:type_name -> msr.payments.v1.Money
+	11,  // 4: msr.payments.v1.GetWalletResponse.max_top_up:type_name -> msr.payments.v1.Money
+	11,  // 5: msr.payments.v1.GetWalletResponse.max_balance:type_name -> msr.payments.v1.Money
+	3,   // 6: msr.payments.v1.Reference.type:type_name -> msr.payments.v1.ReferenceType
+	1,   // 7: msr.payments.v1.WalletTransaction.type:type_name -> msr.payments.v1.TransactionType
+	2,   // 8: msr.payments.v1.WalletTransaction.direction:type_name -> msr.payments.v1.Direction
+	11,  // 9: msr.payments.v1.WalletTransaction.amount:type_name -> msr.payments.v1.Money
+	11,  // 10: msr.payments.v1.WalletTransaction.balance_after:type_name -> msr.payments.v1.Money
+	16,  // 11: msr.payments.v1.WalletTransaction.reference:type_name -> msr.payments.v1.Reference
+	69,  // 12: msr.payments.v1.WalletTransaction.occurred_at:type_name -> google.protobuf.Timestamp
+	17,  // 13: msr.payments.v1.ListWalletTransactionsResponse.items:type_name -> msr.payments.v1.WalletTransaction
+	4,   // 14: msr.payments.v1.TopUp.status:type_name -> msr.payments.v1.TopUpStatus
+	11,  // 15: msr.payments.v1.TopUp.amount:type_name -> msr.payments.v1.Money
+	69,  // 16: msr.payments.v1.TopUp.expires_at:type_name -> google.protobuf.Timestamp
+	69,  // 17: msr.payments.v1.TopUp.created_at:type_name -> google.protobuf.Timestamp
+	11,  // 18: msr.payments.v1.CreateTopUpRequest.amount:type_name -> msr.payments.v1.Money
+	20,  // 19: msr.payments.v1.CreateTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
+	20,  // 20: msr.payments.v1.GetTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
+	11,  // 21: msr.payments.v1.Ride.fare:type_name -> msr.payments.v1.Money
+	5,   // 22: msr.payments.v1.Ride.service_type:type_name -> msr.payments.v1.ServiceType
+	69,  // 23: msr.payments.v1.Ride.earned_at:type_name -> google.protobuf.Timestamp
+	5,   // 24: msr.payments.v1.EarningItem.service_type:type_name -> msr.payments.v1.ServiceType
+	6,   // 25: msr.payments.v1.EarningItem.collection_method:type_name -> msr.payments.v1.CollectionMethod
+	11,  // 26: msr.payments.v1.EarningItem.gross:type_name -> msr.payments.v1.Money
+	11,  // 27: msr.payments.v1.EarningItem.commission:type_name -> msr.payments.v1.Money
+	11,  // 28: msr.payments.v1.EarningItem.net:type_name -> msr.payments.v1.Money
+	69,  // 29: msr.payments.v1.EarningItem.earned_at:type_name -> google.protobuf.Timestamp
+	25,  // 30: msr.payments.v1.PayBookingFromWalletRequest.ride:type_name -> msr.payments.v1.Ride
+	11,  // 31: msr.payments.v1.PayBookingFromWalletResponse.wallet_balance:type_name -> msr.payments.v1.Money
+	26,  // 32: msr.payments.v1.PayBookingFromWalletResponse.earning:type_name -> msr.payments.v1.EarningItem
+	25,  // 33: msr.payments.v1.RecordCashPaymentRequest.ride:type_name -> msr.payments.v1.Ride
+	7,   // 34: msr.payments.v1.RecordCashPaymentRequest.method:type_name -> msr.payments.v1.CashMethod
+	26,  // 35: msr.payments.v1.RecordCashPaymentResponse.earning:type_name -> msr.payments.v1.EarningItem
+	11,  // 36: msr.payments.v1.GetEarningsResponse.gross:type_name -> msr.payments.v1.Money
+	11,  // 37: msr.payments.v1.GetEarningsResponse.commission:type_name -> msr.payments.v1.Money
+	11,  // 38: msr.payments.v1.GetEarningsResponse.net:type_name -> msr.payments.v1.Money
+	11,  // 39: msr.payments.v1.GetEarningsResponse.cash_commission_owed:type_name -> msr.payments.v1.Money
+	11,  // 40: msr.payments.v1.GetEarningsResponse.available_for_payout:type_name -> msr.payments.v1.Money
+	26,  // 41: msr.payments.v1.GetEarningsResponse.items:type_name -> msr.payments.v1.EarningItem
+	8,   // 42: msr.payments.v1.PayoutAccount.status:type_name -> msr.payments.v1.PayoutAccountStatus
+	69,  // 43: msr.payments.v1.PayoutAccount.payouts_allowed_after:type_name -> google.protobuf.Timestamp
+	33,  // 44: msr.payments.v1.GetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
+	33,  // 45: msr.payments.v1.SetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
+	9,   // 46: msr.payments.v1.Payout.kind:type_name -> msr.payments.v1.PayoutKind
+	11,  // 47: msr.payments.v1.Payout.amount:type_name -> msr.payments.v1.Money
+	10,  // 48: msr.payments.v1.Payout.status:type_name -> msr.payments.v1.PayoutStatus
+	69,  // 49: msr.payments.v1.Payout.requested_at:type_name -> google.protobuf.Timestamp
+	69,  // 50: msr.payments.v1.Payout.paid_at:type_name -> google.protobuf.Timestamp
+	38,  // 51: msr.payments.v1.ListPayoutsResponse.items:type_name -> msr.payments.v1.Payout
+	11,  // 52: msr.payments.v1.RequestPayoutRequest.amount:type_name -> msr.payments.v1.Money
+	38,  // 53: msr.payments.v1.RequestPayoutResponse.payout:type_name -> msr.payments.v1.Payout
+	38,  // 54: msr.payments.v1.StaffPayout.payout:type_name -> msr.payments.v1.Payout
+	33,  // 55: msr.payments.v1.StaffPayout.account:type_name -> msr.payments.v1.PayoutAccount
+	10,  // 56: msr.payments.v1.ListPayoutQueueRequest.status:type_name -> msr.payments.v1.PayoutStatus
+	43,  // 57: msr.payments.v1.ListPayoutQueueResponse.items:type_name -> msr.payments.v1.StaffPayout
+	43,  // 58: msr.payments.v1.ApprovePayoutResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43,  // 59: msr.payments.v1.MarkPayoutSentResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43,  // 60: msr.payments.v1.MarkPayoutPaidResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43,  // 61: msr.payments.v1.MarkPayoutFailedResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	33,  // 62: msr.payments.v1.VerifyPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
+	11,  // 63: msr.payments.v1.RefundBookingRequest.amount:type_name -> msr.payments.v1.Money
+	11,  // 64: msr.payments.v1.RefundBookingResponse.refunded:type_name -> msr.payments.v1.Money
+	11,  // 65: msr.payments.v1.RefundBookingResponse.wallet_balance:type_name -> msr.payments.v1.Money
+	68,  // 66: msr.payments.v1.GetBookingRefundsResponse.refunded:type_name -> msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
+	5,   // 67: msr.payments.v1.CommissionRule.service_type:type_name -> msr.payments.v1.ServiceType
+	69,  // 68: msr.payments.v1.CommissionRule.effective_from:type_name -> google.protobuf.Timestamp
+	69,  // 69: msr.payments.v1.CommissionRule.effective_until:type_name -> google.protobuf.Timestamp
+	60,  // 70: msr.payments.v1.ListCommissionRulesResponse.items:type_name -> msr.payments.v1.CommissionRule
+	5,   // 71: msr.payments.v1.ScheduleCommissionRuleRequest.service_type:type_name -> msr.payments.v1.ServiceType
+	69,  // 72: msr.payments.v1.ScheduleCommissionRuleRequest.effective_from:type_name -> google.protobuf.Timestamp
+	60,  // 73: msr.payments.v1.ScheduleCommissionRuleResponse.rule:type_name -> msr.payments.v1.CommissionRule
+	69,  // 74: msr.payments.v1.AuditEntry.occurred_at:type_name -> google.protobuf.Timestamp
+	69,  // 75: msr.payments.v1.ListAuditLogRequest.from:type_name -> google.protobuf.Timestamp
+	69,  // 76: msr.payments.v1.ListAuditLogRequest.to:type_name -> google.protobuf.Timestamp
+	69,  // 77: msr.payments.v1.ListAuditLogRequest.before:type_name -> google.protobuf.Timestamp
+	65,  // 78: msr.payments.v1.ListAuditLogResponse.items:type_name -> msr.payments.v1.AuditEntry
+	11,  // 79: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry.value:type_name -> msr.payments.v1.Money
+	14,  // 80: msr.payments.v1.PaymentsService.GetWallet:input_type -> msr.payments.v1.GetWalletRequest
+	18,  // 81: msr.payments.v1.PaymentsService.ListWalletTransactions:input_type -> msr.payments.v1.ListWalletTransactionsRequest
+	21,  // 82: msr.payments.v1.PaymentsService.CreateTopUp:input_type -> msr.payments.v1.CreateTopUpRequest
+	23,  // 83: msr.payments.v1.PaymentsService.GetTopUp:input_type -> msr.payments.v1.GetTopUpRequest
+	27,  // 84: msr.payments.v1.PaymentsService.PayBookingFromWallet:input_type -> msr.payments.v1.PayBookingFromWalletRequest
+	29,  // 85: msr.payments.v1.PaymentsService.RecordCashPayment:input_type -> msr.payments.v1.RecordCashPaymentRequest
+	31,  // 86: msr.payments.v1.PaymentsService.GetEarnings:input_type -> msr.payments.v1.GetEarningsRequest
+	34,  // 87: msr.payments.v1.PaymentsService.GetPayoutAccount:input_type -> msr.payments.v1.GetPayoutAccountRequest
+	36,  // 88: msr.payments.v1.PaymentsService.SetPayoutAccount:input_type -> msr.payments.v1.SetPayoutAccountRequest
+	39,  // 89: msr.payments.v1.PaymentsService.ListPayouts:input_type -> msr.payments.v1.ListPayoutsRequest
+	41,  // 90: msr.payments.v1.PaymentsService.RequestPayout:input_type -> msr.payments.v1.RequestPayoutRequest
+	44,  // 91: msr.payments.v1.PaymentsService.ListPayoutQueue:input_type -> msr.payments.v1.ListPayoutQueueRequest
+	46,  // 92: msr.payments.v1.PaymentsService.ApprovePayout:input_type -> msr.payments.v1.ApprovePayoutRequest
+	48,  // 93: msr.payments.v1.PaymentsService.MarkPayoutSent:input_type -> msr.payments.v1.MarkPayoutSentRequest
+	50,  // 94: msr.payments.v1.PaymentsService.MarkPayoutPaid:input_type -> msr.payments.v1.MarkPayoutPaidRequest
+	52,  // 95: msr.payments.v1.PaymentsService.MarkPayoutFailed:input_type -> msr.payments.v1.MarkPayoutFailedRequest
+	54,  // 96: msr.payments.v1.PaymentsService.VerifyPayoutAccount:input_type -> msr.payments.v1.VerifyPayoutAccountRequest
+	56,  // 97: msr.payments.v1.PaymentsService.RefundBooking:input_type -> msr.payments.v1.RefundBookingRequest
+	58,  // 98: msr.payments.v1.PaymentsService.GetBookingRefunds:input_type -> msr.payments.v1.GetBookingRefundsRequest
+	61,  // 99: msr.payments.v1.PaymentsService.ListCommissionRules:input_type -> msr.payments.v1.ListCommissionRulesRequest
+	63,  // 100: msr.payments.v1.PaymentsService.ScheduleCommissionRule:input_type -> msr.payments.v1.ScheduleCommissionRuleRequest
+	66,  // 101: msr.payments.v1.PaymentsService.ListAuditLog:input_type -> msr.payments.v1.ListAuditLogRequest
+	15,  // 102: msr.payments.v1.PaymentsService.GetWallet:output_type -> msr.payments.v1.GetWalletResponse
+	19,  // 103: msr.payments.v1.PaymentsService.ListWalletTransactions:output_type -> msr.payments.v1.ListWalletTransactionsResponse
+	22,  // 104: msr.payments.v1.PaymentsService.CreateTopUp:output_type -> msr.payments.v1.CreateTopUpResponse
+	24,  // 105: msr.payments.v1.PaymentsService.GetTopUp:output_type -> msr.payments.v1.GetTopUpResponse
+	28,  // 106: msr.payments.v1.PaymentsService.PayBookingFromWallet:output_type -> msr.payments.v1.PayBookingFromWalletResponse
+	30,  // 107: msr.payments.v1.PaymentsService.RecordCashPayment:output_type -> msr.payments.v1.RecordCashPaymentResponse
+	32,  // 108: msr.payments.v1.PaymentsService.GetEarnings:output_type -> msr.payments.v1.GetEarningsResponse
+	35,  // 109: msr.payments.v1.PaymentsService.GetPayoutAccount:output_type -> msr.payments.v1.GetPayoutAccountResponse
+	37,  // 110: msr.payments.v1.PaymentsService.SetPayoutAccount:output_type -> msr.payments.v1.SetPayoutAccountResponse
+	40,  // 111: msr.payments.v1.PaymentsService.ListPayouts:output_type -> msr.payments.v1.ListPayoutsResponse
+	42,  // 112: msr.payments.v1.PaymentsService.RequestPayout:output_type -> msr.payments.v1.RequestPayoutResponse
+	45,  // 113: msr.payments.v1.PaymentsService.ListPayoutQueue:output_type -> msr.payments.v1.ListPayoutQueueResponse
+	47,  // 114: msr.payments.v1.PaymentsService.ApprovePayout:output_type -> msr.payments.v1.ApprovePayoutResponse
+	49,  // 115: msr.payments.v1.PaymentsService.MarkPayoutSent:output_type -> msr.payments.v1.MarkPayoutSentResponse
+	51,  // 116: msr.payments.v1.PaymentsService.MarkPayoutPaid:output_type -> msr.payments.v1.MarkPayoutPaidResponse
+	53,  // 117: msr.payments.v1.PaymentsService.MarkPayoutFailed:output_type -> msr.payments.v1.MarkPayoutFailedResponse
+	55,  // 118: msr.payments.v1.PaymentsService.VerifyPayoutAccount:output_type -> msr.payments.v1.VerifyPayoutAccountResponse
+	57,  // 119: msr.payments.v1.PaymentsService.RefundBooking:output_type -> msr.payments.v1.RefundBookingResponse
+	59,  // 120: msr.payments.v1.PaymentsService.GetBookingRefunds:output_type -> msr.payments.v1.GetBookingRefundsResponse
+	62,  // 121: msr.payments.v1.PaymentsService.ListCommissionRules:output_type -> msr.payments.v1.ListCommissionRulesResponse
+	64,  // 122: msr.payments.v1.PaymentsService.ScheduleCommissionRule:output_type -> msr.payments.v1.ScheduleCommissionRuleResponse
+	67,  // 123: msr.payments.v1.PaymentsService.ListAuditLog:output_type -> msr.payments.v1.ListAuditLogResponse
+	102, // [102:124] is the sub-list for method output_type
+	80,  // [80:102] is the sub-list for method input_type
+	80,  // [80:80] is the sub-list for extension type_name
+	80,  // [80:80] is the sub-list for extension extendee
+	0,   // [0:80] is the sub-list for field type_name
 }
 
 func init() { file_msr_payments_v1_payments_proto_init() }
@@ -4494,13 +4810,14 @@ func file_msr_payments_v1_payments_proto_init() {
 	file_msr_payments_v1_payments_proto_msgTypes[9].OneofWrappers = []any{}
 	file_msr_payments_v1_payments_proto_msgTypes[27].OneofWrappers = []any{}
 	file_msr_payments_v1_payments_proto_msgTypes[32].OneofWrappers = []any{}
+	file_msr_payments_v1_payments_proto_msgTypes[54].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_msr_payments_v1_payments_proto_rawDesc), len(file_msr_payments_v1_payments_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   55,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

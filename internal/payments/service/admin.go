@@ -140,7 +140,7 @@ func (s *Service) payoutAction(ctx context.Context, id uuid.UUID, action string,
 		if err != nil {
 			return err
 		}
-		if err := s.audit.Record(ctx, audit.Entry{Action: action, TargetType: "payout", TargetID: id.String(), Reason: reason,
+		if err := s.audit.Record(ctx, audit.Entry{Action: action, TargetType: "PAYOUT", TargetID: id.String(), Reason: reason,
 			Before: map[string]string{"status": p.Status}, After: map[string]string{"status": to}}); err != nil {
 			return err
 		}
@@ -284,7 +284,7 @@ func (s *Service) VerifyPayoutAccount(ctx context.Context, accountID, staff uuid
 		if out, err = s.repo.VerifyAccount(ctx, accountID, staff); err != nil {
 			return err
 		}
-		if err := s.audit.Record(ctx, audit.Entry{Action: "payout_account.verify", TargetType: "payout_account", TargetID: accountID.String(),
+		if err := s.audit.Record(ctx, audit.Entry{Action: "payout_account.verify", TargetType: "PAYOUT_ACCOUNT", TargetID: accountID.String(),
 			Before: map[string]string{"status": a.Status}, After: map[string]string{"status": out.Status}}); err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (s *Service) RefundBooking(ctx context.Context, bookingID uuid.UUID, amount
 		if err != nil {
 			return err
 		}
-		if err := s.audit.Record(ctx, audit.Entry{Action: "booking.refund", TargetType: "booking", TargetID: bookingID.String(), Reason: &why,
+		if err := s.audit.Record(ctx, audit.Entry{Action: "booking.refund", TargetType: "BOOKING", TargetID: bookingID.String(), Reason: &why,
 			After: map[string]any{"refund_id": refund.ID, "amount_cents": amount.Cents, "currency": amount.Currency}}); err != nil {
 			return err
 		}
@@ -459,7 +459,7 @@ func (s *Service) ScheduleCommissionRule(ctx context.Context, serviceType string
 		if out, err = s.repo.AddRule(ctx, serviceType, vehicleType, bps, from); err != nil {
 			return err
 		}
-		if err := s.audit.Record(ctx, audit.Entry{Action: "commission_rule.schedule", TargetType: "commission_rule", TargetID: out.ID.String(),
+		if err := s.audit.Record(ctx, audit.Entry{Action: "commission_rule.schedule", TargetType: "COMMISSION_RULE", TargetID: out.ID.String(),
 			Before: before, After: map[string]any{"rate_bps": bps, "effective_from": from.UTC()}}); err != nil {
 			return err
 		}
@@ -471,4 +471,9 @@ func (s *Service) ScheduleCommissionRule(ctx context.Context, serviceType string
 		return CommissionRule{}, problem.Conflict(problem.CodeConflict, "This rate overlaps another rate for the same service.")
 	}
 	return out, err
+}
+
+// AuditLog reads the service's audit entries, newest first (the Core API merges them with its own).
+func (s *Service) AuditLog(ctx context.Context, f audit.Filter, before *audit.Cursor, limit int) ([]audit.Stored, error) {
+	return s.audit.Read(ctx, f, before, min(max(limit, 1), 101))
 }

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +29,12 @@ type AdminRepository interface {
 	SOSAlertByID(ctx context.Context, id uuid.UUID) (repository.SOSAlert, error)
 	AcknowledgeSOS(ctx context.Context, id, staff uuid.UUID) error
 	ResolveSOS(ctx context.Context, id uuid.UUID, outcome, notes string, staff uuid.UUID) error
+
+	AdminPlaces(ctx context.Context, query *string, after int32, limit int) ([]repository.AdminPlace, error)
+	AdminPlace(ctx context.Context, id int32) (repository.AdminPlace, error)
+	PlaceAncestors(ctx context.Context, id int32) ([]int32, error)
+	CreatePlace(ctx context.Context, f repository.PlaceFields) (int32, error)
+	UpdatePlace(ctx context.Context, id int32, f repository.PlaceFields) error
 }
 
 // TripQuery is a staff trip search; zero fields match everything.
@@ -123,7 +131,7 @@ func (s *Service) StaffCancelTrip(ctx context.Context, tripID uuid.UUID, reason 
 		if err := s.cancelTrip(ctx, t, "STAFF", reason); err != nil {
 			return err
 		}
-		return s.deps.Audit.Record(ctx, audit.Entry{Action: "trip.cancel", TargetType: "trip", TargetID: tripID.String(), Reason: &reason,
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: "trip.cancel", TargetType: "TRIP", TargetID: tripID.String(), Reason: &reason,
 			Before: map[string]string{"status": t.Status}, After: map[string]string{"status": "CANCELLED"}})
 	})
 	if err != nil {
@@ -328,7 +336,7 @@ func (s *Service) sosChange(ctx context.Context, id uuid.UUID, action string, re
 		if after, err = s.repo.SOSAlertByID(ctx, id); err != nil {
 			return err
 		}
-		return s.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "sos_alert", TargetID: id.String(), Reason: reason,
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "SOS_ALERT", TargetID: id.String(), Reason: reason,
 			Before: map[string]string{"status": before.Status}, After: map[string]string{"status": after.Status}})
 	})
 	switch {
@@ -381,4 +389,103 @@ func (s *Service) displayName(ctx context.Context, id uuid.UUID, names map[uuid.
 	}
 	names[id] = c.DisplayName
 	return c.DisplayName, nil
+}
+
+// Staff place types the handler uses.
+type (
+	AdminPlace  = repository.AdminPlace
+	PlaceFields = repository.PlaceFields
+)
+
+// AdminPlaces pages through places by id, inactive ones too; query matches part of the name.
+func (s *Service) AdminPlaces(ctx context.Context, query string, limit int, cursor string) ([]AdminPlace, string, error) {
+	var after int64
+	if cursor != "" {
+		var err error
+		if after, err = strconv.ParseInt(cursor, 10, 32); err != nil || after < 0 {
+			return nil, "", badCursor
+		}
+	}
+	n := pageSize(limit)
+	places, err := s.repo.AdminPlaces(ctx, nonEmpty(query), int32(after), n+1)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(places) > n {
+		places = places[:n]
+		next = strconv.Itoa(int(places[n-1].ID))
+	}
+	return places, next, nil
+}
+
+// checkParent refuses a parent that doesn't exist or would put the place inside itself.
+func (s *Service) checkParent(ctx context.Context, id int32, parent *int32) error {
+	if parent == nil {
+		return nil
+	}
+	up, err := s.repo.PlaceAncestors(ctx, *parent)
+	if err != nil {
+		return err
+	}
+	if len(up) == 0 {
+		return problem.Validation(problem.FieldError{Field: "parent_id", Code: "not_found", Message: "There is no such parent place."})
+	}
+	if id != 0 && slices.Contains(up, id) {
+		return problem.Conflict(problem.CodeConflict, "A place can't be inside itself.")
+	}
+	return nil
+}
+
+// CreatePlace adds a place (409 conflict when the slug is taken), with an audit entry.
+func (s *Service) CreatePlace(ctx context.Context, f PlaceFields) (AdminPlace, error) {
+	var out AdminPlace
+	err := s.tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.checkParent(ctx, 0, f.ParentID); err != nil {
+			return err
+		}
+		id, err := s.repo.CreatePlace(ctx, f)
+		if errors.Is(err, repository.ErrDuplicate) {
+			return problem.Conflict(problem.CodeConflict, "Another place has this slug.")
+		}
+		if err != nil {
+			return err
+		}
+		if out, err = s.repo.AdminPlace(ctx, id); err != nil {
+			return err
+		}
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: "place.create", TargetType: "PLACE", TargetID: strconv.Itoa(int(id)), After: out})
+	})
+	return out, err
+}
+
+// UpdatePlace edits a place; taking one out of service hides it from search. Coordinates change
+// together.
+func (s *Service) UpdatePlace(ctx context.Context, id int32, f PlaceFields) (AdminPlace, error) {
+	if (f.Lat == nil) != (f.Lng == nil) {
+		return AdminPlace{}, problem.Validation(problem.FieldError{Field: "lat", Code: "together", Message: "Send lat and lng together."})
+	}
+	var out AdminPlace
+	err := s.tx.InTx(ctx, func(ctx context.Context) error {
+		before, err := s.repo.AdminPlace(ctx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return problem.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if f.SetParent {
+			if err := s.checkParent(ctx, id, f.ParentID); err != nil {
+				return err
+			}
+		}
+		if err := s.repo.UpdatePlace(ctx, id, f); err != nil {
+			return err
+		}
+		if out, err = s.repo.AdminPlace(ctx, id); err != nil {
+			return err
+		}
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: "place.update", TargetType: "PLACE", TargetID: strconv.Itoa(int(id)), Before: before, After: out})
+	})
+	return out, err
 }

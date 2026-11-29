@@ -29,6 +29,44 @@ func (h *Admin) Register(g httpx.Groups) {
 	g.Admin.POST("/vehicles/:vehicleId/reject", h.reject, kyc)
 	g.Admin.POST("/vehicle-documents/:documentId/approve", h.reviewDocument(true), kyc)
 	g.Admin.POST("/vehicle-documents/:documentId/reject", h.reviewDocument(false), kyc)
+
+	ref := g.Can("role.grant") // reference data is for super admins
+	g.Admin.GET("/vehicle-types", h.vehicleTypes, ref)
+	g.Admin.PATCH("/vehicle-types/:code", h.updateVehicleType, ref)
+}
+
+func adminVehicleTypeAPI(t service.VehicleType) api.AdminVehicleType {
+	si, ta := t.NameSi, t.NameTa
+	return api.AdminVehicleType{Code: api.VehicleTypeCode(t.Code), Name: t.Name, NameSi: &si, NameTa: &ta,
+		DefaultCapacity: t.DefaultCapacity, MaxCapacity: t.MaxCapacity, SeatSelection: t.SeatSelection,
+		SortOrder: t.SortOrder, IsActive: t.Active}
+}
+
+func (h *Admin) vehicleTypes(c echo.Context) error {
+	types, err := h.svc.VehicleTypes(c.Request().Context())
+	if err != nil {
+		return err
+	}
+	items := make([]api.AdminVehicleType, len(types))
+	for i, t := range types {
+		items[i] = adminVehicleTypeAPI(t)
+	}
+	return c.JSON(http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Admin) updateVehicleType(c echo.Context) error {
+	var in api.VehicleTypeUpdate
+	if err := httpx.Decode(c, &in); err != nil {
+		return err
+	}
+	t, err := h.svc.UpdateVehicleType(c.Request().Context(), c.Param("code"), service.VehicleTypeChange{
+		Name: in.Name, NameSi: in.NameSi, NameTa: in.NameTa, DefaultCapacity: in.DefaultCapacity, MaxCap: in.MaxCapacity,
+		SortOrder: in.SortOrder, Active: in.IsActive,
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, adminVehicleTypeAPI(t))
 }
 
 // AdminDocumentAPI is a vehicle document in the contract's shape.

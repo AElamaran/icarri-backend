@@ -29,7 +29,10 @@ type Repository struct {
 
 type place struct {
 	repository.Place
-	parent *int32
+	parent   *int32
+	slug     string
+	rank     int
+	inactive bool
 }
 
 type tripRow struct {
@@ -69,7 +72,7 @@ func (r *Repository) SearchPlaces(_ context.Context, query string, limit int) ([
 	defer r.mu.Unlock()
 	var out []repository.Place
 	for _, p := range r.places {
-		if strings.HasPrefix(strings.ToLower(p.Name), strings.ToLower(query)) && len(out) < limit {
+		if !p.inactive && strings.HasPrefix(strings.ToLower(p.Name), strings.ToLower(query)) && len(out) < limit {
 			out = append(out, p.Place)
 		}
 	}
@@ -81,7 +84,7 @@ func (r *Repository) PlaceWithin(_ context.Context, id int32) ([]int32, error) {
 	defer r.mu.Unlock()
 	var out []int32
 	for _, p := range r.places {
-		if p.ID == id || (p.parent != nil && *p.parent == id) {
+		if !p.inactive && (p.ID == id || (p.parent != nil && *p.parent == id)) {
 			out = append(out, p.ID)
 		}
 	}

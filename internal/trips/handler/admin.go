@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,6 +26,11 @@ func (h *Handler) registerAdmin(g httpx.Groups) {
 	g.Admin.GET("/sos-alerts", h.adminSOSAlerts, sos)
 	g.Admin.POST("/sos-alerts/:alertId/acknowledge", h.adminAcknowledgeSOS, sos)
 	g.Admin.POST("/sos-alerts/:alertId/resolve", h.adminResolveSOS, sos)
+
+	ref := g.Can("role.grant") // reference data is for super admins
+	g.Admin.GET("/places", h.adminPlaces, ref)
+	g.Admin.POST("/places", h.adminCreatePlace, ref)
+	g.Admin.PATCH("/places/:placeId", h.adminUpdatePlace, ref)
 }
 
 // queryUUID reads an optional uuid query parameter (the contract has checked its format).
@@ -201,4 +208,92 @@ func (h *Handler) adminResolveSOS(c echo.Context) error {
 	}
 	c.Response().Header().Set("Cache-Control", "no-store")
 	return c.JSON(http.StatusOK, adminSOSAPI(v))
+}
+
+func adminPlaceAPI(p service.AdminPlace) api.AdminPlace {
+	return api.AdminPlace{
+		Id: p.ID, Name: p.Name, NameSi: p.NameSi, NameTa: p.NameTa, Kind: api.AdminPlaceKind(p.Kind), ParentName: p.ParentName,
+		Lat: p.Lat, Lng: p.Lng, ParentId: p.ParentID, Slug: p.Slug, PopularityRank: p.Rank, IsActive: p.Active,
+	}
+}
+
+func (h *Handler) adminPlaces(c echo.Context) error {
+	places, next, err := h.svc.AdminPlaces(c.Request().Context(), c.QueryParam("query"), limit(c), c.QueryParam("cursor"))
+	if err != nil {
+		return err
+	}
+	items := make([]api.AdminPlace, len(places))
+	for i, p := range places {
+		items[i] = adminPlaceAPI(p)
+	}
+	return c.JSON(http.StatusOK, map[string]any{"items": items, "next_cursor": nextCursor(next)})
+}
+
+func (h *Handler) adminCreatePlace(c echo.Context) error {
+	var in api.PlaceInput
+	if err := httpx.Decode(c, &in); err != nil {
+		return err
+	}
+	kind := string(in.Kind)
+	p, err := h.svc.CreatePlace(c.Request().Context(), service.PlaceFields{
+		Name: &in.Name, NameSi: in.NameSi, NameTa: in.NameTa, Kind: &kind, Slug: &in.Slug, ParentID: in.ParentId,
+		Lat: &in.Lat, Lng: &in.Lng, Rank: in.PopularityRank,
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusCreated, adminPlaceAPI(p))
+}
+
+// placeUpdate tells "absent" apart from "null" for the nullable fields.
+type placeUpdate struct {
+	Name           *string         `json:"name"`
+	NameSi         json.RawMessage `json:"name_si"`
+	NameTa         json.RawMessage `json:"name_ta"`
+	ParentID       json.RawMessage `json:"parent_id"`
+	Lat            *float64        `json:"lat"`
+	Lng            *float64        `json:"lng"`
+	PopularityRank *int            `json:"popularity_rank"`
+	IsActive       *bool           `json:"is_active"`
+}
+
+// nullable decodes an optional, nullable value: absent → false; null → true and nil.
+func nullable[T any](raw json.RawMessage) (bool, *T, error) {
+	if raw == nil {
+		return false, nil, nil
+	}
+	if string(raw) == "null" {
+		return true, nil, nil
+	}
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return false, nil, problem.BadRequest("The request body is not valid JSON.").WithCause(err)
+	}
+	return true, &v, nil
+}
+
+func (h *Handler) adminUpdatePlace(c echo.Context) error {
+	id, err := strconv.ParseInt(c.Param("placeId"), 10, 32)
+	if err != nil {
+		return problem.NotFound()
+	}
+	var in placeUpdate
+	if err := httpx.Decode(c, &in); err != nil {
+		return err
+	}
+	f := service.PlaceFields{Name: in.Name, Lat: in.Lat, Lng: in.Lng, Rank: in.PopularityRank, Active: in.IsActive}
+	if f.SetNameSi, f.NameSi, err = nullable[string](in.NameSi); err != nil {
+		return err
+	}
+	if f.SetNameTa, f.NameTa, err = nullable[string](in.NameTa); err != nil {
+		return err
+	}
+	if f.SetParent, f.ParentID, err = nullable[int32](in.ParentID); err != nil {
+		return err
+	}
+	p, err := h.svc.UpdatePlace(c.Request().Context(), int32(id), f)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, adminPlaceAPI(p))
 }

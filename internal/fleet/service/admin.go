@@ -21,6 +21,9 @@ import (
 
 // AdminRepository is the storage the staff side needs.
 type AdminRepository interface {
+	VehicleType(ctx context.Context, code string) (repository.VehicleType, error)
+	AllVehicleTypes(ctx context.Context) ([]repository.VehicleType, error)
+	UpdateVehicleType(ctx context.Context, code string, c repository.VehicleTypeChange) (repository.VehicleType, error)
 	AdminVehicles(ctx context.Context, status, plate *string, after *repository.Cursor, limit int) ([]repository.Vehicle, error)
 	AdminVehicle(ctx context.Context, id uuid.UUID) (repository.Vehicle, error)
 	OwnerVehicles(ctx context.Context, ownerID uuid.UUID) ([]repository.Vehicle, error)
@@ -240,7 +243,7 @@ func (a *Admin) ApproveVehicle(ctx context.Context, id uuid.UUID) (AdminVehicle,
 		if err := a.repo.DecideVehicle(ctx, id, []string{"DRAFT", "PENDING_REVIEW", "REJECTED"}, "APPROVED", me, nil); err != nil {
 			return err
 		}
-		return a.audit.Record(ctx, audit.Entry{Action: "vehicle.approve", TargetType: "vehicle", TargetID: id.String(),
+		return a.audit.Record(ctx, audit.Entry{Action: "vehicle.approve", TargetType: "VEHICLE", TargetID: id.String(),
 			Before: map[string]string{"status": v.Status}, After: map[string]string{"status": "APPROVED"}})
 	})
 	if errors.Is(err, repository.ErrStale) {
@@ -270,7 +273,7 @@ func (a *Admin) RejectVehicle(ctx context.Context, id uuid.UUID, reason string) 
 		if err := a.repo.DecideVehicle(ctx, id, []string{"PENDING_REVIEW", "APPROVED"}, "REJECTED", me, &r); err != nil {
 			return err
 		}
-		return a.audit.Record(ctx, audit.Entry{Action: "vehicle.reject", TargetType: "vehicle", TargetID: id.String(), Reason: &r,
+		return a.audit.Record(ctx, audit.Entry{Action: "vehicle.reject", TargetType: "VEHICLE", TargetID: id.String(), Reason: &r,
 			Before: map[string]string{"status": v.Status}, After: map[string]string{"status": "REJECTED"}})
 	})
 	if errors.Is(err, repository.ErrStale) {
@@ -310,7 +313,7 @@ func (a *Admin) ReviewDocument(ctx context.Context, docID uuid.UUID, approve boo
 		if err := a.repo.ReviewDocument(ctx, docID, to, me, why); err != nil {
 			return err
 		}
-		return a.audit.Record(ctx, audit.Entry{Action: action, TargetType: "vehicle_document", TargetID: docID.String(), Reason: why,
+		return a.audit.Record(ctx, audit.Entry{Action: action, TargetType: "VEHICLE_DOCUMENT", TargetID: docID.String(), Reason: why,
 			After: map[string]string{"status": to, "document_type": d.Type}})
 	})
 	if errors.Is(err, repository.ErrStale) {
@@ -342,3 +345,42 @@ func (a *Admin) FileKey(ctx context.Context, fileID uuid.UUID) (string, error) {
 
 // ErrFileNotFound means no vehicle file has the id.
 var ErrFileNotFound = errors.New("fleet: no such file")
+
+// VehicleTypes returns every vehicle type, inactive ones too, for staff.
+func (a *Admin) VehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	return a.repo.AllVehicleTypes(ctx)
+}
+
+// VehicleTypeChange is a staff edit of a vehicle type; nil fields stay as they are.
+type VehicleTypeChange = repository.VehicleTypeChange
+
+// UpdateVehicleType edits a vehicle type's names, capacities, order and active flag; the code and
+// seat selection never change. Capacities stay within 1 to 80, default within max. A type taken
+// out of service keeps its vehicles running but can't be chosen for new ones.
+func (a *Admin) UpdateVehicleType(ctx context.Context, code string, c VehicleTypeChange) (VehicleType, error) {
+	var out VehicleType
+	err := a.tx.InTx(ctx, func(ctx context.Context) error {
+		before, err := a.repo.VehicleType(ctx, code)
+		if errors.Is(err, repository.ErrNotFound) {
+			return problem.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		def, maxCap := before.DefaultCapacity, before.MaxCapacity
+		if c.DefaultCapacity != nil {
+			def = *c.DefaultCapacity
+		}
+		if c.MaxCap != nil {
+			maxCap = *c.MaxCap
+		}
+		if def < 1 || maxCap > 80 || def > maxCap {
+			return problem.Validation(problem.FieldError{Field: "default_capacity", Code: "range", Message: "The default capacity is 1 to the maximum, and the maximum at most 80."})
+		}
+		if out, err = a.repo.UpdateVehicleType(ctx, code, c); err != nil {
+			return err
+		}
+		return a.audit.Record(ctx, audit.Entry{Action: "vehicle_type.update", TargetType: "VEHICLE_TYPE", TargetID: code, Before: before, After: out})
+	})
+	return out, err
+}

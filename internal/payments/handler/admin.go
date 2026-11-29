@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/icarri/icarri-backend/internal/payments/service"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
 )
@@ -202,4 +203,50 @@ func (h *RPC) ScheduleCommissionRule(ctx context.Context, req *connect.Request[p
 		return nil, h.fail(ctx, "ScheduleCommissionRule", err)
 	}
 	return connect.NewResponse(&pb.ScheduleCommissionRuleResponse{Rule: commissionRule(r)}), nil
+}
+
+func optText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func (h *RPC) ListAuditLog(ctx context.Context, req *connect.Request[pb.ListAuditLogRequest]) (*connect.Response[pb.ListAuditLogResponse], error) {
+	m := req.Msg
+	f := audit.Filter{Action: optText(m.Action), TargetType: optText(m.TargetType), TargetID: optText(m.TargetId)}
+	if m.ActorUserId != "" {
+		actor, err := id("actor_user_id", m.ActorUserId)
+		if err != nil {
+			return nil, h.fail(ctx, "ListAuditLog", err)
+		}
+		f.ActorID = &actor
+	}
+	if m.From != nil {
+		t := m.From.AsTime()
+		f.From = &t
+	}
+	if m.To != nil {
+		t := m.To.AsTime()
+		f.To = &t
+	}
+	var before *audit.Cursor
+	if m.Before != nil {
+		before = &audit.Cursor{At: m.Before.AsTime(), ID: m.BeforeId, AtInclusive: m.BeforeInclusive}
+	}
+	entries, err := h.svc.AuditLog(ctx, f, before, int(m.Limit))
+	if err != nil {
+		return nil, h.fail(ctx, "ListAuditLog", err)
+	}
+	out := &pb.ListAuditLogResponse{Items: make([]*pb.AuditEntry, len(entries))}
+	for i, e := range entries {
+		out.Items[i] = &pb.AuditEntry{
+			Id: e.ID, OccurredAt: timestamppb.New(e.OccurredAt), ActorKind: e.ActorKind, Action: e.Action,
+			TargetType: e.TargetType, TargetId: e.TargetID, Reason: e.Reason, RequestId: e.RequestID,
+		}
+		if e.ActorID != nil {
+			out.Items[i].ActorUserId = e.ActorID.String()
+		}
+	}
+	return connect.NewResponse(out), nil
 }

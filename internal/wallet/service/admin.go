@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	"github.com/icarri/icarri-backend/internal/platform/reqctx"
 	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
@@ -188,4 +189,43 @@ func (s *Service) ScheduleCommissionRule(ctx context.Context, n NewRule) (*pb.Co
 		return nil, err
 	}
 	return res.Rule, nil
+}
+
+// AuditEntries reads the Payments service's audit entries, newest first.
+func (s *Service) AuditEntries(ctx context.Context, f audit.Filter, before *audit.Cursor, limit int) ([]audit.Stored, error) {
+	req := &pb.ListAuditLogRequest{Limit: int32(limit)}
+	if f.ActorID != nil {
+		req.ActorUserId = f.ActorID.String()
+	}
+	if f.Action != nil {
+		req.Action = *f.Action
+	}
+	if f.TargetType != nil {
+		req.TargetType = *f.TargetType
+	}
+	if f.TargetID != nil {
+		req.TargetId = *f.TargetID
+	}
+	if f.From != nil {
+		req.From = timestamppb.New(*f.From)
+	}
+	if f.To != nil {
+		req.To = timestamppb.New(*f.To)
+	}
+	if before != nil {
+		req.Before, req.BeforeId, req.BeforeInclusive = timestamppb.New(before.At), before.ID, before.AtInclusive
+	}
+	res, err := call(ctx, s.payments.ListAuditLog, req)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]audit.Stored, len(res.Items))
+	for i, e := range res.Items {
+		out[i] = audit.Stored{ID: e.Id, OccurredAt: e.OccurredAt.AsTime(), ActorKind: e.ActorKind, Action: e.Action,
+			TargetType: e.TargetType, TargetID: e.TargetId, Reason: e.Reason, RequestID: e.RequestId}
+		if id, err := uuid.Parse(e.ActorUserId); err == nil {
+			out[i].ActorID = &id
+		}
+	}
+	return out, nil
 }

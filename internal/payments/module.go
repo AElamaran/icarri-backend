@@ -33,7 +33,7 @@ type Deps struct {
 	ServiceToken string // the credential the Core API must present
 	PublicURL    string // where the apps reach the checkout pages
 	Log          *slog.Logger
-	Audit        audit.Recorder // staff actions; New writes them to the payments database
+	Audit        audit.Store // staff actions; New keeps them in the payments database
 }
 
 // Module is the Payments & Wallet service: wiring only.

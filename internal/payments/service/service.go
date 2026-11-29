@@ -99,12 +99,12 @@ type Service struct {
 	repo     Repository
 	cipher   Cipher
 	checkout Checkout
-	audit    audit.Recorder // staff actions, in the payments database
+	audit    audit.Store // staff actions, in the payments database
 	now      func() time.Time
 }
 
 // New returns the service.
-func New(cfg Config, tx db.Transactor, repo Repository, cipher Cipher, checkout Checkout, rec audit.Recorder) *Service {
+func New(cfg Config, tx db.Transactor, repo Repository, cipher Cipher, checkout Checkout, rec audit.Store) *Service {
 	return &Service{cfg: cfg, tx: tx, repo: repo, cipher: cipher, checkout: checkout, audit: rec, now: time.Now}
 }
 

@@ -29,7 +29,8 @@ built from, and the design documents.
 | Admin API: staff sign-in, driver and vehicle review (KYC), permission checks, audit log | Done ([internal/profile](internal/profile), [internal/fleet](internal/fleet), [internal/platform/audit](internal/platform/audit)) |
 | Admin API: users and suspension, trip and booking lookup, cancelling trips, SOS queue | Done ([internal/profile](internal/profile), [internal/trips](internal/trips), [internal/identity](internal/identity)) |
 | Admin API: payouts with two approvers, account verification, refunds, commission rules | Done ([internal/wallet](internal/wallet), [internal/payments](internal/payments)) |
-| Admin API: reference data, audit log; chat, profile extras, background jobs | Next |
+| Admin API: places and vehicle types, the audit log across both databases | Done ([internal/trips](internal/trips), [internal/fleet](internal/fleet), [internal/identity](internal/identity)) |
+| Chat, profile extras (addresses, emergency contacts, deletion), legal documents, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

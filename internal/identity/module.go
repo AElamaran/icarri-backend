@@ -13,6 +13,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/identity/handler"
 	"github.com/icarri/icarri-backend/internal/identity/internal/repository"
 	"github.com/icarri/icarri-backend/internal/identity/service"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
@@ -48,25 +49,37 @@ type Deps struct {
 	Tokens *authn.Tokens
 	Limits ratelimit.Counter
 	Log    *slog.Logger
+	Audit  audit.Reader // the Core API's audit log, for the admin audit view
 }
 
 // Module is the identity module: wiring and its public API.
 type Module struct {
-	svc *service.Service
-	me  MeFunc
+	svc   *service.Service
+	me    MeFunc
+	audit *service.AuditLog
 }
 
 // New wires the module on PostgreSQL.
 func New(d Deps) *Module {
 	repo := repository.New(d.Pool)
-	return &Module{svc: service.New(d.Config, db.Pool{Pool: d.Pool}, repo, d.PII, d.Tokens, d.Limits, d.Log)}
+	return &Module{svc: service.New(d.Config, db.Pool{Pool: d.Pool}, repo, d.PII, d.Tokens, d.Limits, d.Log), audit: service.NewAuditLog(d.Audit)}
 }
 
 // NewWithRepository wires the module on the given repository without database transactions
 // (end-to-end tests with an in-memory repository).
 func NewWithRepository(d Deps, repo Repository) *Module {
-	return &Module{svc: service.New(d.Config, db.NoTx{}, repo, d.PII, d.Tokens, d.Limits, d.Log)}
+	return &Module{svc: service.New(d.Config, db.NoTx{}, repo, d.PII, d.Tokens, d.Limits, d.Log), audit: service.NewAuditLog(d.Audit)}
 }
+
+// Names gives people's full names (the profile module).
+type Names = service.Names
+
+// AuditSource is another database's audit log (the Payments service's, through wallet).
+type AuditSource = service.AuditSource
+
+// UseAudit sets the audit view's actor names and the Payments service's log; those modules depend
+// on identity, so they are linked later.
+func (m *Module) UseAudit(names Names, payments AuditSource) { m.audit.Use(names, payments) }
 
 // UseMe sets how the signed-in user's profile is built (the profile module provides it).
 func (m *Module) UseMe(f MeFunc) { m.me = f }
@@ -74,6 +87,7 @@ func (m *Module) UseMe(f MeFunc) { m.me = f }
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc, func() handler.MeFunc { return m.me }).Register(g)
+	handler.NewAudit(m.audit).Register(g)
 }
 
 // RequirePermission refuses admin routes to staff without the permission (403 forbidden,

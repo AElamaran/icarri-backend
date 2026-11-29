@@ -8,7 +8,7 @@ Packages (`go generate ./internal/platform/rpc` lints them and regenerates the G
 
 | Package | Server | Called by | Examples |
 |---|---|---|---|
-| `msr.payments.v1` ([payments.proto](msr/payments/v1/payments.proto)) | Payments & Wallet | Core API (`internal/wallet`, `internal/trips`) | `GetWallet`, `CreateTopUp`, `PayBookingFromWallet`, `RecordCashPayment`, `GetEarnings`, `RequestPayout`; finance: `ListPayoutQueue`, `ApprovePayout`, `MarkPayoutSent/Paid/Failed`, `VerifyPayoutAccount`, `RefundBooking`, `GetBookingRefunds`, `ListCommissionRules`, `ScheduleCommissionRule` |
+| `msr.payments.v1` ([payments.proto](msr/payments/v1/payments.proto)) | Payments & Wallet | Core API (`internal/wallet`, `internal/trips`) | `GetWallet`, `CreateTopUp`, `PayBookingFromWallet`, `RecordCashPayment`, `GetEarnings`, `RequestPayout`; finance: `ListPayoutQueue`, `ApprovePayout`, `MarkPayoutSent/Paid/Failed`, `VerifyPayoutAccount`, `RefundBooking`, `GetBookingRefunds`, `ListCommissionRules`, `ScheduleCommissionRule`; `ListAuditLog` |
 | `msr.notify.v1` (planned) | Notifications | Core API | `SendOtp` (most traffic goes through Pub/Sub instead) |
 | `msr.realtime.v1` (planned) | Realtime & Tracking | Core API | `PublishTripEvent`, `GetLiveLocation` |
 

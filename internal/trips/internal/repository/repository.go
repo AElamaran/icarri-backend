@@ -78,7 +78,7 @@ func (r *Repository) PlaceWithin(ctx context.Context, id int32) ([]int32, error)
 	rows, err := db.Q(ctx, r.pool).Query(ctx, `
 		WITH RECURSIVE tree AS (
 		    SELECT id FROM ref.places WHERE id = $1 AND is_active
-		    UNION ALL
+		    UNION -- not ALL: a parent loop would otherwise never end
 		    SELECT p.id FROM ref.places p JOIN tree ON p.parent_id = tree.id WHERE p.is_active)
 		SELECT id FROM tree`, id)
 	if err != nil {

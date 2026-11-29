@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -18,7 +19,7 @@ import (
 // Entry is one audited action. Before and After are small summaries without personal data.
 type Entry struct {
 	Action     string // kyc.document.approve, driver.suspend, payout.approve, ...
-	TargetType string // driver, vehicle, driver_document, file, ...
+	TargetType string // DRIVER, VEHICLE, DRIVER_DOCUMENT, FILE, ... (the contract's subject_type)
 	TargetID   string
 	Reason     *string
 	Before     any
@@ -69,10 +70,13 @@ type Memory struct {
 	Entries []Recorded
 }
 
-// Recorded is an entry with who made it.
+// Recorded is an entry with who made it, when, and its place in the log.
 type Recorded struct {
 	Entry
+	ID        int64
+	At        time.Time
 	ActorID   string
+	ActorKind string
 	RequestID string
 }
 
@@ -80,7 +84,7 @@ type Recorded struct {
 func (m *Memory) Record(ctx context.Context, e Entry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	r := Recorded{Entry: e, RequestID: reqctx.RequestID(ctx)}
+	r := Recorded{Entry: e, ID: int64(len(m.Entries) + 1), At: time.Now(), ActorKind: actorKind(ctx), RequestID: reqctx.RequestID(ctx)}
 	if p, ok := reqctx.PrincipalFrom(ctx); ok {
 		r.ActorID = p.UserID.String()
 	}

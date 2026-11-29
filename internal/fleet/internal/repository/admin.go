@@ -138,3 +138,31 @@ func (r *Repository) DecideVehicle(ctx context.Context, id uuid.UUID, from []str
 	}
 	return nil
 }
+
+// AllVehicleTypes returns every vehicle type, inactive ones too, in display order.
+func (r *Repository) AllVehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `SELECT `+vehicleTypeColumns+` FROM ref.vehicle_types ORDER BY sort_order, code`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (VehicleType, error) { return scanVehicleType(r) })
+}
+
+// VehicleTypeChange is an edit of a vehicle type; nil fields stay as they are.
+type VehicleTypeChange struct {
+	Name, NameSi, NameTa    *string
+	DefaultCapacity, MaxCap *int
+	SortOrder               *int
+	Active                  *bool
+}
+
+// UpdateVehicleType applies the change and returns the type, or ErrNotFound.
+func (r *Repository) UpdateVehicleType(ctx context.Context, code string, c VehicleTypeChange) (VehicleType, error) {
+	return scanVehicleType(db.Q(ctx, r.pool).QueryRow(ctx, `
+		UPDATE ref.vehicle_types
+		   SET name_en = coalesce($2, name_en), name_si = coalesce($3, name_si), name_ta = coalesce($4, name_ta),
+		       default_capacity = coalesce($5, default_capacity), max_capacity = coalesce($6, max_capacity),
+		       sort_order = coalesce($7, sort_order), is_active = coalesce($8, is_active)
+		 WHERE code = $1
+		RETURNING `+vehicleTypeColumns, code, c.Name, c.NameSi, c.NameTa, c.DefaultCapacity, c.MaxCap, c.SortOrder, c.Active))
+}

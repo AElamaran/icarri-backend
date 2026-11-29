@@ -115,3 +115,64 @@ func TestAdminAgainstPostgres(t *testing.T) {
 		t.Fatalf("unknown alert: %v", err)
 	}
 }
+
+// TestPlacesAgainstPostgres adds and edits places as staff do: unique slugs, parents, and
+// clearing a nullable field.
+func TestPlacesAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := reqctx.WithActorKind(context.Background(), "STAFF")
+	str := func(s string) *string { return &s }
+	coord := func(f float64) *float64 { return &f }
+	create := func(f repository.PlaceFields) (int32, error) {
+		var id int32
+		err := tx.InTx(ctx, func(ctx context.Context) error {
+			var err error
+			id, err = repo.CreatePlace(ctx, f)
+			return err
+		})
+		return id, err
+	}
+	kandy, err := create(repository.PlaceFields{Name: str("Kandy"), Kind: str("CITY"), Slug: str("test-kandy"), Lat: coord(7.29), Lng: coord(80.63)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pera, err := create(repository.PlaceFields{Name: str("Peradeniya"), NameSi: str("පේරාදෙණිය"), Kind: str("TOWN"), Slug: str("test-peradeniya"),
+		ParentID: &kandy, Lat: coord(7.27), Lng: coord(80.6)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := create(repository.PlaceFields{Name: str("Again"), Kind: str("TOWN"), Slug: str("test-kandy"), Lat: coord(7), Lng: coord(80)}); !errors.Is(err, repository.ErrDuplicate) {
+		t.Fatalf("same slug: %v", err)
+	}
+	p, err := repo.AdminPlace(ctx, pera)
+	if err != nil || p.ParentName == nil || *p.ParentName != "Kandy" || p.Slug != "test-peradeniya" || !p.Active || p.Lat < 7.26 {
+		t.Fatalf("peradeniya: %+v %v", p, err)
+	}
+	if up, err := repo.PlaceAncestors(ctx, pera); err != nil || len(up) != 2 {
+		t.Fatalf("ancestors: %v %v", up, err)
+	}
+	off := false
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		return repo.UpdatePlace(ctx, pera, repository.PlaceFields{SetNameSi: true, SetParent: true, Lat: coord(7.3), Lng: coord(80.7), Active: &off})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := repo.AdminPlace(ctx, pera); p.NameSi != nil || p.ParentID != nil || p.Active || p.Lng < 80.69 || p.Name != "Peradeniya" {
+		t.Fatalf("edited: %+v", p)
+	}
+	if within, _ := repo.PlaceWithin(ctx, kandy); len(within) != 1 {
+		t.Fatalf("kandy no longer holds peradeniya: %v", within)
+	}
+	if err := repo.UpdatePlace(ctx, 999999, repository.PlaceFields{Active: &off}); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("unknown place: %v", err)
+	}
+	q := "perad"
+	if page, err := repo.AdminPlaces(ctx, &q, 0, 10); err != nil || len(page) != 1 || page[0].ID != pera {
+		t.Fatalf("search: %+v %v", page, err)
+	}
+	if page, _ := repo.AdminPlaces(ctx, &q, pera, 10); len(page) != 0 {
+		t.Fatalf("after the last: %+v", page)
+	}
+}

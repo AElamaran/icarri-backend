@@ -1146,7 +1146,7 @@ paths:
     get:
       operationId: adminListAuditLog
       summary: Who did what
-      description: Needs `audit.view`. Newest first.
+      description: Needs `audit.view`. Newest first, from the Core API's and the Payments service's logs (503 when Payments is down). subject_type is upper case, such as DRIVER or PAYOUT.
       tags: [Admin audit]
       security: [{ staffBearer: [] }]
       x-stage: L
@@ -1186,6 +1186,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
 components:
   parameters:

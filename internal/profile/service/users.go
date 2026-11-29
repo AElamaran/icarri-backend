@@ -147,7 +147,7 @@ func (a *Admin) userDecision(ctx context.Context, userID uuid.UUID, action, reas
 		if err := change(ctx); err != nil {
 			return err
 		}
-		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "user", TargetID: userID.String(), Reason: &reason,
+		return a.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "USER", TargetID: userID.String(), Reason: &reason,
 			Before: map[string]string{"status": from}, After: map[string]string{"status": to}})
 	})
 	switch {

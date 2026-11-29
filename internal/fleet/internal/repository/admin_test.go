@@ -124,3 +124,38 @@ func TestAdminAgainstPostgres(t *testing.T) {
 		t.Fatalf("stale decision: %v", err)
 	}
 }
+
+// TestVehicleTypesAgainstPostgres edits a vehicle type as staff do; the database keeps the
+// default capacity within the maximum.
+func TestVehicleTypesAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := reqctx.WithActorKind(context.Background(), "STAFF")
+	all, err := repo.AllVehicleTypes(ctx)
+	if err != nil || len(all) != 5 {
+		t.Fatalf("all types: %+v %v", all, err)
+	}
+	off, order, name := false, 9, "Mini bus"
+	var bus repository.VehicleType
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		bus, err = repo.UpdateVehicleType(ctx, "BUS", repository.VehicleTypeChange{Name: &name, SortOrder: &order, Active: &off})
+		return err
+	}); err != nil || bus.Name != name || bus.Active || bus.SortOrder != 9 || !bus.SeatSelection {
+		t.Fatalf("bus: %+v %v", bus, err)
+	}
+	if active, _ := repo.VehicleTypes(ctx); len(active) != 4 {
+		t.Fatalf("active types: %+v", active)
+	}
+	tooMany := 70
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		_, err := repo.UpdateVehicleType(ctx, "VAN", repository.VehicleTypeChange{DefaultCapacity: &tooMany})
+		return err
+	}); err == nil {
+		t.Fatal("a default above the maximum was stored")
+	}
+	if _, err := repo.UpdateVehicleType(ctx, "BOAT", repository.VehicleTypeChange{Active: &off}); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("unknown type: %v", err)
+	}
+}

@@ -120,6 +120,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
   `PAYOUT_CLEARING`), payout-account verification and commission rules (wallet → Payments RPCs), and
   refunds to the wallet (trips → Payments; the platform bears them). Payments audits these in its own
   `platform.audit_log`.
-- Next: admin reference data and audit log (merge both databases' audit logs); chat, profile extras
-  (addresses, emergency contacts), background jobs (outbox relay into activity, expiries, weekly
-  payouts).
+- Done: admin reference data (places in trips, vehicle types in fleet; `role.grant`) and the audit
+  log (identity merges `platform/audit` reads of both databases, Payments' through wallet; subject
+  types are upper case). The admin API is complete.
+- Next: chat, profile extras (addresses, emergency contacts, deletion request), legal documents,
+  background jobs (outbox relay into activity, expiries, weekly payouts).
