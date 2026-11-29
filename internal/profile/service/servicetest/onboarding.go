@@ -14,8 +14,10 @@ import (
 // per driver and type, and one live holder per number.
 type doc struct {
 	repository.DriverDocument
-	driver uuid.UUID
-	bidx   []byte
+	driver     uuid.UUID
+	bidx       []byte
+	reviewedAt *time.Time
+	files      []fileRow
 }
 
 func live(status string) bool { return status == "PENDING" || status == "APPROVED" }
@@ -60,13 +62,17 @@ func (r *Repository) AddDriverDocument(_ context.Context, n repository.NewDriver
 	}
 	d := repository.DriverDocument{ID: uuid.New(), Type: n.Type, Status: "PENDING", NumberHint: n.NumberHint,
 		IssuedOn: n.IssuedOn, ExpiresOn: n.ExpiresOn, CreatedAt: time.Now()}
-	r.docs = append(r.docs, doc{DriverDocument: d, driver: n.DriverID, bidx: n.NumberBidx})
+	files := make([]fileRow, len(n.Files))
+	for i, f := range n.Files {
+		files[i] = fileRow{FileRow: repository.FileRow{ID: uuid.New(), ContentType: f.ContentType, Size: f.Size}, key: f.ObjectKey}
+	}
+	r.docs = append(r.docs, doc{DriverDocument: d, driver: n.DriverID, bidx: n.NumberBidx, files: files})
 	r.Files = append(r.Files, n.Files...)
 	return d, nil
 }
 
-// ReviewDocument sets a document's status and rejection reason, as staff review would (tests).
-func (r *Repository) ReviewDocument(id uuid.UUID, status string, reason *string) {
+// SetDocumentStatus sets a document's status and rejection reason directly (tests).
+func (r *Repository) SetDocumentStatus(id uuid.UUID, status string, reason *string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for i := range r.docs {
@@ -85,6 +91,10 @@ func (r *Repository) SetDriverStatus(_ context.Context, driverID uuid.UUID, from
 	}
 	d.Status = to
 	r.Drivers[driverID] = d
+	if to == "PENDING_REVIEW" {
+		now := time.Now()
+		r.meta(driverID).submitted = &now
+	}
 	return nil
 }
 

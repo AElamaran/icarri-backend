@@ -15,6 +15,10 @@ type Groups struct {
 
 	ApprovedDriver echo.MiddlewareFunc // on driver routes that need an approved driver profile
 
+	// Can returns a check that the staff member has the permission (kyc.review, user.suspend, ...),
+	// for admin routes; 403 forbidden otherwise.
+	Can func(permission string) echo.MiddlewareFunc
+
 	User       echo.MiddlewareFunc // user token, for single routes in public groups (logout)
 	Staff      echo.MiddlewareFunc // staff token
 	Idempotent echo.MiddlewareFunc // for operations marked x-idempotency: required

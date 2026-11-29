@@ -264,6 +264,19 @@ func (s *Service) GoOffline(ctx context.Context, driverID uuid.UUID) (Shift, err
 	return Shift{}, err
 }
 
+// TakeOffline closes the driver's shift for a reason such as SUSPENDED (profile, when staff
+// suspend a driver); it joins the caller's transaction.
+func (s *Service) TakeOffline(ctx context.Context, driverID uuid.UUID, reason string) error {
+	sh, err := s.repo.OpenShift(ctx, driverID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.CloseShift(ctx, sh, reason) })
+}
+
 // Heartbeat records the driver's location while online; offline is 409 invalid_state.
 func (s *Service) Heartbeat(ctx context.Context, driverID uuid.UUID, at Point) error {
 	if f := checkPoint("location", at); f != nil {

@@ -44,6 +44,11 @@ func NewWithRepository(cfg Config, repo Repository, d Deps) *Module {
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
 
+// TakeOffline closes the driver's shift (profile calls it when staff suspend a driver).
+func (m *Module) TakeOffline(ctx context.Context, driverID uuid.UUID, reason string) error {
+	return m.svc.TakeOffline(ctx, driverID, reason)
+}
+
 // ActiveRequest returns the customer's searching ride request, or nil (Home).
 func (m *Module) ActiveRequest(ctx context.Context, customerID uuid.UUID) (*api.CustomerRideRequest, error) {
 	v, err := m.svc.ActiveRequest(ctx, customerID)

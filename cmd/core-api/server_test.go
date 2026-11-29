@@ -27,6 +27,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/identity/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/payments/paymentstest"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
@@ -59,6 +60,7 @@ type app struct {
 	trips    *tripstest.Repository
 	dispatch *dispatchtest.Repository
 	activity *activitytest.Repository
+	audit    *audit.Memory // staff actions
 }
 
 func newApp(t *testing.T) *app {
@@ -82,15 +84,20 @@ func newApp(t *testing.T) *app {
 	objects := uploadstest.NewObjects()
 	files := uploads.New(objects, uploads.NewMemoryTickets(), ratelimit.NewMemory())
 	fleetRepo := fleettest.NewRepository()
-	fleetMod := fleet.NewWithRepository(fleetRepo, files)
+	rec := &audit.Memory{}
+	fleetMod := fleet.NewWithRepository(fleetRepo, files, rec)
 
 	// The real Payments service on an in-memory ledger, reached over HTTP with the generated
 	// client, so every call crosses the proto contract and the service credential.
 	pay := paymentstest.Start(t, cipher)
 	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token))
 	profRepo := profiletest.NewRepository()
-	profMod := profile.NewWithRepository(profRepo, profile.Deps{Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
+	profMod := profile.NewWithRepository(profRepo, profile.Deps{
+		Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files,
+		Staff: idMod, Fleet: fleetMod, Downloads: objects, Audit: rec,
+	})
 	idMod.UseMe(profMod.Me)
+	fleetMod.UseNames(profMod)
 	tripsRepo := tripstest.NewRepository()
 	tripsMod := trips.NewWithRepository(trips.DefaultConfig(), tripsRepo, trips.Deps{
 		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),
@@ -98,16 +105,18 @@ func newApp(t *testing.T) *app {
 
 	dispatchRepo := dispatchtest.NewRepository()
 	dispatchMod := dispatch.NewWithRepository(dispatch.DefaultConfig(), dispatchRepo, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profMod})
+	profMod.UseShifts(dispatchMod)
 	reviewsMod := reviews.NewWithRepository(reviewstest.NewRepository(), tripsMod, profMod)
 	tripsMod.UseRatings(reviewsMod)
 	activityRepo := activitytest.NewRepository()
 	activityMod := activity.NewWithRepository(activityRepo, activity.Deps{Profiles: profMod, Trips: tripsMod, Dispatch: dispatchMod,
 		Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), Log: log})
 
-	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(), approvedDriver: profMod.RequireApprovedDriver()},
+	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(),
+		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission},
 		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
-		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo}
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, audit: rec}
 }
 
 // call sends a request and checks the response against the contract.

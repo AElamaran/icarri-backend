@@ -26,7 +26,8 @@ built from, and the design documents.
 | Core API: going online, on-demand ride requests and offers | Done ([internal/dispatch](internal/dispatch)) |
 | Core API: ratings, SOS, customer and driver Home | Done ([internal/reviews](internal/reviews), [internal/activity](internal/activity)) |
 | Payments service (wallet, top-ups with a fake card provider, ride payments, earnings, payouts) | Done ([cmd/payments](cmd/payments), [internal/payments](internal/payments)) |
-| Admin portal API, chat, profile extras, background jobs (outbox relay, expiries, payouts) | Next |
+| Admin API: staff sign-in, driver and vehicle review (KYC), permission checks, audit log | Done ([internal/profile](internal/profile), [internal/fleet](internal/fleet), [internal/platform/audit](internal/platform/audit)) |
+| Admin API: users, trips, SOS, payouts, commission rules, reference data; chat, profile extras, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

@@ -22,7 +22,13 @@ type Repository struct {
 	vehicles  map[uuid.UUID]*row
 	documents []repository.Document
 	Files     []repository.File
+	fileRows  []fileRow
 	now       func() time.Time
+}
+
+type fileRow struct {
+	repository.FileRow
+	key string
 }
 
 type row struct {
@@ -198,6 +204,9 @@ func (r *Repository) AddDocument(_ context.Context, d repository.NewDocument) (r
 	doc := repository.Document{ID: uuid.New(), VehicleID: d.VehicleID, Type: d.Type, Status: "PENDING", NumberHint: &hint, ExpiresOn: d.ExpiresOn, CreatedAt: r.now()}
 	r.documents = append(r.documents, doc)
 	r.Files = append(r.Files, d.Files...)
+	for _, f := range d.Files {
+		r.fileRows = append(r.fileRows, fileRow{FileRow: repository.FileRow{ID: uuid.New(), DocumentID: doc.ID, ContentType: f.ContentType, Size: f.Size}, key: f.ObjectKey})
+	}
 	return doc, nil
 }
 
@@ -218,6 +227,132 @@ func (r *Repository) Approve(vehicleID uuid.UUID) {
 	if v, ok := r.vehicles[vehicleID]; ok {
 		v.Status = "APPROVED"
 	}
+}
+
+func (r *Repository) sortedVehicles(match func(*row) bool) []repository.Vehicle {
+	var rows []*row
+	for _, v := range r.vehicles {
+		if match(v) {
+			rows = append(rows, v)
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].seq < rows[j].seq })
+	out := make([]repository.Vehicle, len(rows))
+	for i, v := range rows {
+		out[i] = v.Vehicle
+		out[i].IsOwner = true
+	}
+	return out
+}
+
+func (r *Repository) AdminVehicles(_ context.Context, status, plate *string, after *repository.Cursor, limit int) ([]repository.Vehicle, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	all := r.sortedVehicles(func(v *row) bool {
+		return (status == nil || v.Status == *status) && (plate == nil || v.plate == *plate)
+	})
+	var out []repository.Vehicle
+	passed := after == nil
+	for _, v := range all {
+		if !passed {
+			passed = v.ID == after.ID
+			continue
+		}
+		if len(out) < limit {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) AdminVehicle(_ context.Context, id uuid.UUID) (repository.Vehicle, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	v, ok := r.vehicles[id]
+	if !ok {
+		return repository.Vehicle{}, repository.ErrNotFound
+	}
+	out := v.Vehicle
+	out.IsOwner = true
+	return out, nil
+}
+
+func (r *Repository) OwnerVehicles(_ context.Context, owner uuid.UUID) ([]repository.Vehicle, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sortedVehicles(func(v *row) bool { return v.OwnerID == owner }), nil
+}
+
+func (r *Repository) DocumentFiles(_ context.Context, ids []uuid.UUID) ([]repository.FileRow, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	want := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	var out []repository.FileRow
+	for _, f := range r.fileRows {
+		if want[f.DocumentID] {
+			out = append(out, f.FileRow)
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) FileKey(_ context.Context, id uuid.UUID) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, f := range r.fileRows {
+		if f.ID == id {
+			return f.key, nil
+		}
+	}
+	return "", repository.ErrNotFound
+}
+
+func (r *Repository) LockDocument(_ context.Context, id uuid.UUID) (repository.Document, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, d := range r.documents {
+		if d.ID == id {
+			return d, nil
+		}
+	}
+	return repository.Document{}, repository.ErrNotFound
+}
+
+func (r *Repository) ReviewDocument(_ context.Context, id uuid.UUID, to string, _ uuid.UUID, reason *string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := range r.documents {
+		if r.documents[i].ID == id {
+			if r.documents[i].Status != "PENDING" {
+				return repository.ErrStale
+			}
+			r.documents[i].Status, r.documents[i].RejectionReason = to, reason
+			return nil
+		}
+	}
+	return repository.ErrStale
+}
+
+func (r *Repository) DecideVehicle(_ context.Context, id uuid.UUID, from []string, to string, _ uuid.UUID, reason *string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	v, ok := r.vehicles[id]
+	if !ok {
+		return repository.ErrStale
+	}
+	for _, f := range from {
+		if v.Status == f {
+			v.Status, v.RejectionReason = to, nil
+			if to == "REJECTED" {
+				v.RejectionReason = reason
+			}
+			return nil
+		}
+	}
+	return repository.ErrStale
 }
 
 // SetDocumentStatus changes a document's status, as staff review would (tests).

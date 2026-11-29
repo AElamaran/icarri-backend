@@ -215,7 +215,7 @@ func TestONB08_RejectedDriverResubmits(t *testing.T) {
 	ctx := context.Background()
 	_, licence := f.addAll(t, driver)
 	reason := "The licence photo is blurred."
-	f.repo.ReviewDocument(licence.ID, "REJECTED", &reason)
+	f.repo.SetDocumentStatus(licence.ID, "REJECTED", &reason)
 	_ = f.repo.SetDriverStatus(ctx, driver, "ONBOARDING", "REJECTED")
 	f.repo.Rejections[driver] = reason
 
@@ -240,7 +240,7 @@ func TestONB08_RejectedDriverResubmits(t *testing.T) {
 func TestExpiredApprovedLicenceShowsExpired(t *testing.T) {
 	f, driver := newOnboarding(t)
 	_, licence := f.addAll(t, driver)
-	f.repo.ReviewDocument(licence.ID, "APPROVED", nil)
+	f.repo.SetDocumentStatus(licence.ID, "APPROVED", nil)
 	f.svc.now = func() time.Time { return time.Now().AddDate(3, 0, 0) }
 	c, _ := f.svc.Status(context.Background(), driver)
 	if items(c)[ItemLicence].State != StateExpired || c.CanSubmit {

@@ -134,8 +134,27 @@ func (m *Repository) GrantRole(_ context.Context, id uuid.UUID, role string) err
 	return nil
 }
 
-func (m *Repository) Permissions(context.Context, uuid.UUID) ([]string, error) {
-	return []string{"kyc.review"}, nil
+// rolePermissions mirrors the staff rows seeded in identity.role_permissions.
+var rolePermissions = map[string][]string{
+	"SUPPORT":     {"sos.handle"},
+	"FINANCE":     {"payout.approve", "audit.view"},
+	"ADMIN":       {"kyc.review", "user.suspend", "sos.handle", "audit.view"},
+	"SUPER_ADMIN": {"kyc.review", "user.suspend", "role.grant", "audit.view"},
+}
+
+func (m *Repository) Permissions(_ context.Context, id uuid.UUID) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for _, role := range m.Roles[id] {
+		for _, p := range rolePermissions[role] {
+			if !slices.Contains(out, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 func (m *Repository) UpsertDevice(context.Context, repository.Device) (uuid.UUID, error) {

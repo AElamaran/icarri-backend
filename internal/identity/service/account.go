@@ -27,6 +27,19 @@ type Account struct {
 var ErrNoAccount = errors.New("identity: no such account")
 
 // Account returns a user's identity data.
+// UserByPhone finds a user by exact phone number through the blind index; the number is never
+// compared in clear (ADM-11).
+func (s *Service) UserByPhone(ctx context.Context, phone string) (uuid.UUID, bool, error) {
+	u, err := s.repo.UserByPhoneIndex(ctx, s.pii.BlindIndex(pii.DomainPhone, phone))
+	if errors.Is(err, repository.ErrNotFound) {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return u.ID, true, nil
+}
+
 // Phone returns the user's phone number in E.164, for showing to the other party of an active
 // booking. Callers must not log or store it.
 func (s *Service) Phone(ctx context.Context, userID uuid.UUID) (string, error) {

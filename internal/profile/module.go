@@ -2,12 +2,16 @@ package profile
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v4"
 
+	"github.com/icarri/icarri-backend/internal/fleet"
+	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/platform/api"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
@@ -33,20 +37,57 @@ type (
 type Repository interface {
 	service.Repository
 	service.OnboardingRepository
+	service.AdminRepository
+}
+
+// StaffAccounts is what the staff screens need from the identity module.
+type StaffAccounts interface {
+	Account(ctx context.Context, userID uuid.UUID) (identity.Account, error)
+	UserByPhone(ctx context.Context, phone string) (uuid.UUID, bool, error)
+}
+
+// FleetAdmin is what the driver review screen needs from the fleet module.
+type FleetAdmin interface {
+	OwnerVehicles(ctx context.Context, ownerID uuid.UUID) ([]api.AdminVehicle, error)
+	FileKey(ctx context.Context, fileID uuid.UUID) (string, error)
 }
 
 // Deps are what the module needs besides its storage.
 type Deps struct {
-	Accounts Accounts
-	Vehicles Vehicles
-	Cipher   Cipher
-	Uploads  Uploads
+	Accounts  Accounts
+	Vehicles  Vehicles
+	Cipher    Cipher
+	Uploads   Uploads
+	Staff     StaffAccounts     // staff screens: phone hints and phone search
+	Fleet     FleetAdmin        // staff screens: the driver's vehicles and their files
+	Downloads service.Downloads // staff screens: links to document files
+	Audit     audit.Recorder
 }
 
 // Module is the profile module: wiring and its public API.
 type Module struct {
 	svc        *service.Service
 	onboarding *service.Onboarding
+	admin      *service.Admin
+}
+
+// staffAccounts adapts identity to what the staff side reads.
+type staffAccounts struct{ StaffAccounts }
+
+func (s staffAccounts) Account(ctx context.Context, userID uuid.UUID) (service.AccountView, error) {
+	a, err := s.StaffAccounts.Account(ctx, userID)
+	return service.AccountView{PhoneHint: a.PhoneHint}, err
+}
+
+// fleetFiles adapts fleet's "no such file" to the service's.
+type fleetFiles struct{ FleetAdmin }
+
+func (f fleetFiles) FileKey(ctx context.Context, id uuid.UUID) (string, error) {
+	key, err := f.FleetAdmin.FileKey(ctx, id)
+	if errors.Is(err, fleet.ErrFileNotFound) {
+		return "", service.ErrNoFile
+	}
+	return key, err
 }
 
 // New wires the module on PostgreSQL.
@@ -64,6 +105,9 @@ func wire(tx db.Transactor, repo Repository, d Deps) *Module {
 	return &Module{
 		svc:        service.New(tx, repo, d.Accounts),
 		onboarding: service.NewOnboarding(tx, repo, d.Cipher, d.Uploads, d.Vehicles),
+		admin: service.NewAdmin(tx, repo, service.AdminDeps{
+			Accounts: staffAccounts{d.Staff}, Fleet: fleetFiles{d.Fleet}, Downloads: d.Downloads, Audit: d.Audit,
+		}),
 	}
 }
 
@@ -71,6 +115,19 @@ func wire(tx db.Transactor, repo Repository, d Deps) *Module {
 func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc).Register(g)
 	handler.NewOnboarding(m.onboarding).Register(g)
+	handler.NewAdmin(m.admin).Register(g)
+}
+
+// Shifts takes a suspended driver offline (the dispatch module).
+type Shifts = service.Shifts
+
+// UseShifts sets how suspended drivers are taken offline (dispatch depends on profile, so it is
+// linked later).
+func (m *Module) UseShifts(s Shifts) { m.admin.UseShifts(s) }
+
+// FullName returns a person's full name (fleet shows owners' names to staff).
+func (m *Module) FullName(ctx context.Context, userID uuid.UUID) (string, error) {
+	return m.admin.FullName(ctx, userID)
 }
 
 // Card is how a person appears to the other party of a trip.

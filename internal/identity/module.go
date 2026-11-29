@@ -3,9 +3,11 @@ package identity
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/labstack/echo/v4"
 
 	"github.com/icarri/icarri-backend/internal/identity/handler"
 	"github.com/icarri/icarri-backend/internal/identity/internal/repository"
@@ -14,7 +16,9 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
+	"github.com/icarri/icarri-backend/internal/platform/problem"
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
+	"github.com/icarri/icarri-backend/internal/platform/reqctx"
 )
 
 // Public types other modules use.
@@ -64,6 +68,33 @@ func (m *Module) UseMe(f MeFunc) { m.me = f }
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc, func() handler.MeFunc { return m.me }).Register(g)
+}
+
+// RequirePermission refuses admin routes to staff without the permission (403 forbidden,
+// ADM-03). Permissions come from the staff member's roles.
+func (m *Module) RequirePermission(permission string) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			p, ok := reqctx.PrincipalFrom(c.Request().Context())
+			if !ok || p.Audience != reqctx.AudienceAdmin {
+				return problem.Unauthenticated()
+			}
+			perms, err := m.svc.Permissions(c.Request().Context(), p.UserID)
+			if err != nil {
+				return err
+			}
+			if !slices.Contains(perms, permission) {
+				return problem.Forbidden()
+			}
+			return next(c)
+		}
+	}
+}
+
+// UserByPhone finds a user by exact phone number through the blind index (ADM-11); false when
+// there is none.
+func (m *Module) UserByPhone(ctx context.Context, phone string) (uuid.UUID, bool, error) {
+	return m.svc.UserByPhone(ctx, phone)
 }
 
 // Phone returns a user's phone number (trips shows it to the other party while a booking is active).

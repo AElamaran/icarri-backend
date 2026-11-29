@@ -55,6 +55,11 @@ func (o *Objects) Read(_ context.Context, key string, max int64) ([]byte, error)
 	return b, nil
 }
 
+// PresignGet returns a fake download URL for a key.
+func (o *Objects) PresignGet(_ context.Context, key string, _ time.Duration) (string, error) {
+	return "http://objects.test/" + key + "?signed=1", nil
+}
+
 // JPEG is a minimal valid JPEG header that content sniffing recognises.
 var JPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0, 1}
 

@@ -1,6 +1,8 @@
 # ADM: Admin portal operations
 
-- **Status:** Ready
+- **Status:** Built in part: staff sign-in and driver review (drivers, vehicles and their documents,
+  suspend and reinstate, file download links), each with a permission check and an audit entry.
+  Users, trips, bookings, SOS, payouts, commission rules, reference data and the audit log are next.
 - **Area:** admin
 - **Prototype screens:** none (the prototype covers the user apps); built in icarri-web `apps/admin`
 - **Modules:** identity, profile, fleet, trips, payments (via the Core API)

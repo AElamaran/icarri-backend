@@ -26,6 +26,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/identity"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/config"
 	"github.com/icarri/icarri-backend/internal/platform/db"
@@ -114,11 +115,18 @@ func run() error {
 	paymentsClient := wallet.NewPaymentsClient(&http.Client{Timeout: 10 * time.Second}, cfg.Payments.URL, cfg.Payments.Token)
 	walletMod := wallet.New(paymentsClient)
 
-	fleetMod := fleet.New(pool, files)
-	profileMod := profile.New(pool, profile.Deps{Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
+	// Staff actions are written to platform.audit_log in the same transaction.
+	auditLog := audit.New(pool)
+	fleetMod := fleet.New(pool, files, auditLog)
+	profileMod := profile.New(pool, profile.Deps{
+		Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files,
+		Staff: identityMod, Fleet: fleetMod, Downloads: objects, Audit: auditLog,
+	})
 	identityMod.UseMe(profileMod.Me)
+	fleetMod.UseNames(profileMod)
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
+	profileMod.UseShifts(dispatchMod) // suspending a driver takes them offline
 	// Reviews reads bookings from trips, and trips shows ratings from reviews, so they are linked
 	// after both exist.
 	reviewsMod := reviews.New(pool, tripsMod, profileMod)
@@ -135,6 +143,7 @@ func run() error {
 		idem:           idempotency.NewPGStore(pool),
 		profileGuard:   profileMod.RequireComplete(),
 		approvedDriver: profileMod.RequireApprovedDriver(),
+		can:            identityMod.RequirePermission,
 	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)

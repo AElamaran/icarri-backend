@@ -109,5 +109,10 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: reviews (ratings both ways; averages to profile and trips cards; trips reads them through
   `UseRatings`), SOS (trips), Home for both modes and Recent Activity (activity; degrades without
   Payments).
-- Next: admin API (approvals, payouts, support), chat, profile extras (addresses, emergency
-  contacts), background jobs (outbox relay into activity, expiries, weekly payouts).
+- Done: admin driver review (KYC): queues and search, documents and their files (download links),
+  approve / reject drivers, vehicles and documents, suspend (takes the driver offline via
+  `dispatch.TakeOffline`) and reinstate. Admin routes check a permission with `g.Can(code)`
+  (identity `RequirePermission`); staff writes go to `platform/audit` in the same transaction.
+- Next: admin users, trips, SOS, payouts and commission rules (needs Payments RPCs), reference
+  data and audit log; chat, profile extras (addresses, emergency contacts), background jobs
+  (outbox relay into activity, expiries, weekly payouts).

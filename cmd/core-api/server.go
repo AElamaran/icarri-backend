@@ -29,6 +29,8 @@ type deps struct {
 	profileGuard echo.MiddlewareFunc
 	// approvedDriver refuses driver routes that need an approved driver profile.
 	approvedDriver echo.MiddlewareFunc
+	// can checks a staff permission on admin routes.
+	can func(permission string) echo.MiddlewareFunc
 }
 
 func newServer(d deps, modules ...httpx.Module) *echo.Echo {
@@ -56,6 +58,10 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 	if d.approvedDriver != nil {
 		approved = d.approvedDriver
 	}
+	can := func(string) echo.MiddlewareFunc { return pass }
+	if d.can != nil {
+		can = d.can
+	}
 	idempotent := pass
 	if d.idem != nil {
 		idempotent = idempotency.Middleware(d.idem, 24*time.Hour, d.log)
@@ -72,6 +78,7 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 		Admin:     v1.Group("/admin", staff, validate),
 
 		ApprovedDriver: approved,
+		Can:            can,
 
 		User:       user,
 		Staff:      staff,
