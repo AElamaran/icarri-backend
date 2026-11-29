@@ -110,6 +110,17 @@ func (r *Repository) CreateDriver(ctx context.Context, userID uuid.UUID, operato
 	return err
 }
 
+// SetRating stores a person's average rating as a driver or as a customer.
+func (r *Repository) SetRating(ctx context.Context, userID uuid.UUID, role string, avg *float64, count int) error {
+	table := "profile.customer_profiles"
+	if role == "DRIVER" {
+		table = "profile.driver_profiles"
+	}
+	// The table name comes from the fixed choice above, never from input.
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `UPDATE `+table+` SET rating_avg = $2, rating_count = $3 WHERE user_id = $1`, userID, avg, count)
+	return err
+}
+
 // IDVerified reports whether the user has an approved NIC.
 func (r *Repository) IDVerified(ctx context.Context, userID uuid.UUID) (bool, error) {
 	var ok bool

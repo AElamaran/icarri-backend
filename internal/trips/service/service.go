@@ -52,6 +52,8 @@ type Repository interface {
 	SetTripBookingsStatus(ctx context.Context, tripID uuid.UUID, c repository.Change) ([]uuid.UUID, error)
 	ReleaseSeats(ctx context.Context, bookingIDs []uuid.UUID) error
 	SetPayment(ctx context.Context, bookingID uuid.UUID, method, status string, paymentID *uuid.UUID) error
+	BookingParties(ctx context.Context, bookingID uuid.UUID) (repository.Parties, error)
+	CreateSOS(ctx context.Context, bookingID, raisedBy uuid.UUID, lat, lng *float64) (repository.SOS, error)
 }
 
 // Vehicles is what trips needs from the fleet module.
@@ -108,11 +110,12 @@ func DefaultConfig() Config {
 
 // Service is the trips module's business logic.
 type Service struct {
-	cfg  Config
-	tx   db.Transactor
-	repo Repository
-	deps Deps
-	now  func() time.Time
+	cfg     Config
+	tx      db.Transactor
+	repo    Repository
+	deps    Deps
+	ratings Ratings // set later (UseRatings): reviews depends on trips
+	now     func() time.Time
 }
 
 // New returns the service.

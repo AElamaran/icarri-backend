@@ -106,5 +106,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: dispatch (`internal/dispatch`): shifts with heartbeats, ride requests, offers to the 5
   nearest eligible drivers, first acceptance wins and becomes an ON_DEMAND trip via
   `trips.CreateOnDemand`. Expiry runs on read until a worker exists.
-- Next: ratings and SOS, Home and Activity, chat, profile extras (addresses, emergency contacts),
-  admin API (approvals, payouts), background jobs.
+- Done: reviews (ratings both ways; averages to profile and trips cards; trips reads them through
+  `UseRatings`), SOS (trips), Home for both modes and Recent Activity (activity; degrades without
+  Payments).
+- Next: admin API (approvals, payouts, support), chat, profile extras (addresses, emergency
+  contacts), background jobs (outbox relay into activity, expiries, weekly payouts).

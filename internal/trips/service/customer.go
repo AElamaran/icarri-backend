@@ -121,7 +121,8 @@ type CustomerBooking struct {
 	Booking
 	Trip        Trip
 	DriverPhone *string  // only while the booking is active (BOOK-17)
-	Actions     []string // CANCEL, PAY
+	MyRating    *Rating  // the customer's rating of the driver
+	Actions     []string // CANCEL, PAY, RATE, SOS
 }
 
 var paymentMethods = []string{"WALLET", "CASH", "BANK_TRANSFER"}
@@ -273,7 +274,7 @@ func (s *Service) CustomerBooking(ctx context.Context, customerID, bookingID uui
 	if err != nil {
 		return CustomerBooking{}, err
 	}
-	out := CustomerBooking{Booking: b, Trip: t, Actions: customerActions(b)}
+	out := CustomerBooking{Booking: b, Trip: t, Actions: []string{}}
 	if in(b.Status, contactBooking...) {
 		phone, err := s.deps.Phones.Phone(ctx, t.DriverID)
 		if err != nil {
@@ -281,18 +282,22 @@ func (s *Service) CustomerBooking(ctx context.Context, customerID, bookingID uui
 		}
 		out.DriverPhone = &phone
 	}
-	return out, nil
-}
-
-func customerActions(b Booking) []string {
-	actions := []string{}
+	if out.MyRating, err = s.myRating(ctx, b.ID, customerID); err != nil {
+		return CustomerBooking{}, err
+	}
 	if in(b.Status, cancellable...) {
-		actions = append(actions, "CANCEL")
+		out.Actions = append(out.Actions, "CANCEL")
 	}
 	if in(b.Status, "ONBOARD", "COMPLETED") && in(b.PaymentStatus, "PENDING", "FAILED") {
-		actions = append(actions, "PAY")
+		out.Actions = append(out.Actions, "PAY")
 	}
-	return actions
+	if s.ratings != nil && out.MyRating == nil && s.rateable(b) {
+		out.Actions = append(out.Actions, "RATE")
+	}
+	if in(b.Status, contactBooking...) {
+		out.Actions = append(out.Actions, "SOS")
+	}
+	return out, nil
 }
 
 // BookingCard is a booking in the customer's lists.

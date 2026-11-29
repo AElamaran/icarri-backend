@@ -31,6 +31,7 @@ func (h *Handler) Register(g httpx.Groups) {
 	g.Customer.GET("/bookings/:bookingId", h.booking)
 	g.Customer.POST("/bookings/:bookingId/cancel", h.cancelBooking)
 	g.Customer.POST("/bookings/:bookingId/pay", h.pay, g.Idempotent)
+	g.Customer.POST("/bookings/:bookingId/sos", h.sos(false))
 
 	approved := g.ApprovedDriver
 	g.Driver.POST("/trips", h.postTrip, approved, g.Idempotent)
@@ -44,6 +45,7 @@ func (h *Handler) Register(g httpx.Groups) {
 	g.Driver.POST("/bookings/:bookingId/onboard", h.passengerStep(h.svc.MarkOnboard), approved)
 	g.Driver.POST("/bookings/:bookingId/no-show", h.passengerStep(h.svc.MarkNoShow), approved)
 	g.Driver.POST("/bookings/:bookingId/payment-received", h.paymentReceived, approved, g.Idempotent)
+	g.Driver.POST("/bookings/:bookingId/sos", h.sos(true), approved)
 }
 
 func (h *Handler) places(c echo.Context) error {
@@ -141,6 +143,9 @@ func customerBooking(b service.CustomerBooking) api.CustomerBooking {
 		by := api.CustomerBookingCancelledBy(*b.CancelledBy)
 		out.CancelledBy = &by
 	}
+	if r := b.MyRating; r != nil {
+		out.MyRating = &api.Rating{Id: r.ID, Stars: r.Stars, Comment: r.Comment, CreatedAt: r.CreatedAt.UTC()}
+	}
 	for i, a := range b.Actions {
 		out.AllowedActions[i] = api.CustomerBookingAllowedActions(a)
 	}
@@ -177,6 +182,49 @@ func (h *Handler) book(c echo.Context) error {
 	return c.JSON(http.StatusCreated, customerBooking(b))
 }
 
+// BookingCardAPI is a booking card in the contract's shape (Home uses it).
+func BookingCardAPI(b service.BookingCard) api.BookingCard {
+	t := b.Trip
+	out := api.BookingCard{
+		Id: b.ID, BookingRef: b.Ref, Status: api.BookingStatus(b.Status), TripKind: api.BookingCardTripKind(t.Kind),
+		Origin: location(t.Origin), Destination: location(t.Destination), DepartureAt: t.DepartureAt.UTC(),
+		SeatLabels: b.SeatLabels, FareTotal: money(b.Total, b.Currency), Payment: payment(b.Booking),
+	}
+	out.Vehicle.VehicleType, out.Vehicle.DisplayName = api.VehicleTypeCode(t.VehicleType), t.VehicleName
+	return out
+}
+
+// DriverTripSummaryAPI is a posting in the contract's shape (Home uses it).
+func DriverTripSummaryAPI(t service.Trip) api.DriverTripSummary { return driverTripSummary(t) }
+
+func (h *Handler) sos(asDriver bool) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		me, err := caller(c)
+		if err != nil {
+			return err
+		}
+		id, err := pathID(c, "bookingId")
+		if err != nil {
+			return err
+		}
+		var in api.SosInput
+		if err := httpx.DecodeOptional(c, &in); err != nil {
+			return err
+		}
+		var lat, lng *float64
+		if in.Location != nil {
+			lat, lng = &in.Location.Lat, &in.Location.Lng
+		}
+		// The note isn't stored yet: trips.sos_alerts has no column for it (open question 7).
+		s, err := h.svc.RaiseSOS(c.Request().Context(), me, id, asDriver, lat, lng)
+		if err != nil {
+			return err
+		}
+		return c.JSON(http.StatusCreated, api.SosAlert{Id: s.ID, BookingId: s.BookingID, Status: api.SosAlertStatus(s.Status),
+			CreatedAt: s.CreatedAt.UTC(), EmergencyNumber: service.EmergencyNumber})
+	}
+}
+
 func (h *Handler) bookings(c echo.Context) error {
 	me, err := caller(c)
 	if err != nil {
@@ -188,13 +236,7 @@ func (h *Handler) bookings(c echo.Context) error {
 	}
 	items := make([]api.BookingCard, len(cards))
 	for i, b := range cards {
-		t := b.Trip
-		items[i] = api.BookingCard{
-			Id: b.ID, BookingRef: b.Ref, Status: api.BookingStatus(b.Status), TripKind: api.BookingCardTripKind(t.Kind),
-			Origin: location(t.Origin), Destination: location(t.Destination), DepartureAt: t.DepartureAt.UTC(),
-			SeatLabels: b.SeatLabels, FareTotal: money(b.Total, b.Currency), Payment: payment(b.Booking),
-		}
-		items[i].Vehicle.VehicleType, items[i].Vehicle.DisplayName = api.VehicleTypeCode(t.VehicleType), t.VehicleName
+		items[i] = BookingCardAPI(b)
 	}
 	return c.JSON(http.StatusOK, map[string]any{"items": items, "next_cursor": nextCursor(next)})
 }

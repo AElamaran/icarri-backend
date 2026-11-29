@@ -197,6 +197,9 @@ func (h *Handler) reject(c echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// RequestAPI is a ride request in the contract's shape (Home uses it).
+func RequestAPI(v service.RequestView) api.CustomerRideRequest { return requestView(v) }
+
 func requestView(v service.RequestView) api.CustomerRideRequest {
 	out := api.CustomerRideRequest{
 		Id: v.ID, RequestRef: v.Ref, Status: api.RideRequestStatus(v.Status), VehicleType: api.VehicleTypeCode(v.VehicleType),

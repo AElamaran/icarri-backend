@@ -85,6 +85,21 @@ func (r *Repository) Driver(_ context.Context, id uuid.UUID) (repository.Driver,
 	return d, nil
 }
 
+func (r *Repository) SetRating(_ context.Context, id uuid.UUID, role string, avg *float64, count int) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if role == "DRIVER" {
+		d := r.Drivers[id]
+		d.RatingAvg, d.RatingCount = avg, count
+		r.Drivers[id] = d
+		return nil
+	}
+	c := r.Customers[id]
+	c.RatingAvg, c.RatingCount = avg, count
+	r.Customers[id] = c
+	return nil
+}
+
 // ApproveDriver approves a driver profile, as staff review would (tests).
 func (r *Repository) ApproveDriver(id uuid.UUID) {
 	r.mu.Lock()

@@ -41,6 +41,7 @@ type Repository interface {
 	LockRequest(ctx context.Context, id uuid.UUID) (repository.Request, error)
 	RequestByKey(ctx context.Context, customerID uuid.UUID, key string) (repository.Request, error)
 	SearchingNear(ctx context.Context, at repository.Point, limit int) ([]uuid.UUID, error)
+	SearchingRequest(ctx context.Context, customerID uuid.UUID) (repository.Request, error)
 	EndRequest(ctx context.Context, id uuid.UUID, to string, accepted *repository.Accepted, reason *string) error
 
 	Offers(ctx context.Context, requestID uuid.UUID) ([]repository.Offer, error)
@@ -388,6 +389,32 @@ func (s *Service) CreateRequest(ctx context.Context, customerID uuid.UUID, in Ne
 		return RequestView{}, err
 	}
 	return s.RequestView(ctx, customerID, id)
+}
+
+// ActiveRequest returns the customer's searching request, refreshed, or nil (Home).
+func (s *Service) ActiveRequest(ctx context.Context, customerID uuid.UUID) (*RequestView, error) {
+	r, err := s.repo.SearchingRequest(ctx, customerID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.RequestView(ctx, customerID, r.ID)
+	if err != nil || v.Status != "SEARCHING" {
+		return nil, err // it ended while refreshing
+	}
+	return &v, nil
+}
+
+// DriverState reports whether the driver is online and how many offers wait for them (Home).
+func (s *Service) DriverState(ctx context.Context, driverID uuid.UUID) (online bool, pendingOffers int, err error) {
+	sh, err := s.Shift(ctx, driverID)
+	if err != nil || !sh.Online {
+		return false, 0, err
+	}
+	offers, err := s.Offers(ctx, driverID)
+	return true, len(offers), err
 }
 
 // ownRequest returns the customer's request, or 404 for anyone else's.

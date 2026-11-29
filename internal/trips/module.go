@@ -26,7 +26,16 @@ type (
 	OnDemand = service.OnDemand
 	// Endpoint is a pickup, drop-off, origin or destination.
 	Endpoint = service.Endpoint
+	// Rating is a star rating someone gave on a booking.
+	Rating = service.Rating
+	// Ratings is where bookings get their ratings from (the reviews module).
+	Ratings = service.Ratings
+	// Parties are who is on a booking and where it stands.
+	Parties = service.Parties
 )
+
+// RatingWindow is how long after completion a booking can be rated.
+const RatingWindow = service.RatingWindow
 
 // DefaultConfig is the spec's limits.
 func DefaultConfig() Config { return service.DefaultConfig() }
@@ -57,6 +66,40 @@ func (m *Module) CreateOnDemand(ctx context.Context, o OnDemand) (tripID, bookin
 // DriverBusy reports whether the driver is on a trip or has an accepted ride to do (dispatch).
 func (m *Module) DriverBusy(ctx context.Context, driverID uuid.UUID) (bool, error) {
 	return m.svc.DriverBusy(ctx, driverID)
+}
+
+// UseRatings sets where bookings get their ratings from (reviews depends on trips, so it is
+// linked after both exist).
+func (m *Module) UseRatings(r Ratings) { m.svc.UseRatings(r) }
+
+// BookingParties returns a booking's customer, driver and status (reviews).
+func (m *Module) BookingParties(ctx context.Context, bookingID uuid.UUID) (Parties, error) {
+	return m.svc.BookingParties(ctx, bookingID)
+}
+
+// RefreshCard copies a person's card again after their ratings changed (reviews).
+func (m *Module) RefreshCard(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.RefreshCard(ctx, userID)
+}
+
+// ActiveBooking returns the customer's next or current booking for Home, or nil (activity).
+func (m *Module) ActiveBooking(ctx context.Context, customerID uuid.UUID) (*api.BookingCard, error) {
+	b, err := m.svc.ActiveBooking(ctx, customerID)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	card := handler.BookingCardAPI(*b)
+	return &card, nil
+}
+
+// NextTrip returns the driver's next live trip for Home, or nil (activity).
+func (m *Module) NextTrip(ctx context.Context, driverID uuid.UUID) (*api.DriverTripSummary, error) {
+	t, err := m.svc.NextTrip(ctx, driverID)
+	if err != nil || t == nil {
+		return nil, err
+	}
+	s := handler.DriverTripSummaryAPI(*t)
+	return &s, nil
 }
 
 // DriverTrip returns the driver's trip in the contract's shape (dispatch answers an accepted

@@ -256,6 +256,12 @@ func (r *Repository) RequestByKey(ctx context.Context, customerID uuid.UUID, key
 		 FROM dispatch.ride_requests WHERE customer_user_id = $1 AND idempotency_key = $2`, customerID, key))
 }
 
+// SearchingRequest returns the customer's searching request, or ErrNotFound.
+func (r *Repository) SearchingRequest(ctx context.Context, customerID uuid.UUID) (Request, error) {
+	return scanRequest(db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+requestColumns+`
+		 FROM dispatch.ride_requests WHERE customer_user_id = $1 AND status = 'SEARCHING'`, customerID))
+}
+
 // SearchingNear returns searching requests whose pickup is within their search radius of the
 // point, nearest first.
 func (r *Repository) SearchingNear(ctx context.Context, at Point, limit int) ([]uuid.UUID, error) {

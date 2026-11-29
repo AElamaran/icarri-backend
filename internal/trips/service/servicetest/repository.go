@@ -310,6 +310,24 @@ func (r *Repository) DriverBusy(_ context.Context, driver uuid.UUID) (bool, erro
 	return false, nil
 }
 
+func (r *Repository) BookingParties(_ context.Context, id uuid.UUID) (repository.Parties, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b, ok := r.bookings[id]
+	if !ok {
+		return repository.Parties{}, repository.ErrNotFound
+	}
+	return repository.Parties{BookingID: id, TripID: b.TripID, CustomerID: b.CustomerID, DriverID: r.trips[b.TripID].DriverID,
+		Status: b.Status, CompletedAt: b.CompletedAt}, nil
+}
+
+func (r *Repository) CreateSOS(_ context.Context, bookingID, _ uuid.UUID, _, _ *float64) (repository.SOS, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Outbox = append(r.Outbox, "sos.created")
+	return repository.SOS{ID: uuid.New(), BookingID: bookingID, Status: "OPEN", CreatedAt: time.Now()}, nil
+}
+
 // MoveDeparture changes a trip's departure, as if time had passed (tests).
 func (r *Repository) MoveDeparture(id uuid.UUID, departure time.Time) {
 	r.mu.Lock()

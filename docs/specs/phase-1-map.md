@@ -122,3 +122,6 @@ commission rules, reference data and the audit log. Stage L.
 5. **Showing phone numbers** between customer and driver during an active booking? Default: yes,
    during active bookings only; masked numbers later.
 6. **Staff second sign-in factor** (TOTP app)? Default: OTP only until decided.
+7. **Keep the SOS note?** The contract accepts a `note` with an SOS, but `trips.sos_alerts` has no
+   column for it and the schema is frozen. Default: the note is accepted and not stored; support sees
+   the alert, booking and location. Storing it needs a small migration (a `note` column).

@@ -18,6 +18,8 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/activity"
+	activitytest "github.com/icarri/icarri-backend/internal/activity/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/dispatch"
 	dispatchtest "github.com/icarri/icarri-backend/internal/dispatch/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/fleet"
@@ -35,6 +37,8 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/uploads/uploadstest"
 	"github.com/icarri/icarri-backend/internal/profile"
 	profiletest "github.com/icarri/icarri-backend/internal/profile/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/reviews"
+	reviewstest "github.com/icarri/icarri-backend/internal/reviews/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/trips"
 	tripstest "github.com/icarri/icarri-backend/internal/trips/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/wallet"
@@ -54,6 +58,7 @@ type app struct {
 	fleet    *fleettest.Repository
 	trips    *tripstest.Repository
 	dispatch *dispatchtest.Repository
+	activity *activitytest.Repository
 }
 
 func newApp(t *testing.T) *app {
@@ -93,11 +98,16 @@ func newApp(t *testing.T) *app {
 
 	dispatchRepo := dispatchtest.NewRepository()
 	dispatchMod := dispatch.NewWithRepository(dispatch.DefaultConfig(), dispatchRepo, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profMod})
+	reviewsMod := reviews.NewWithRepository(reviewstest.NewRepository(), tripsMod, profMod)
+	tripsMod.UseRatings(reviewsMod)
+	activityRepo := activitytest.NewRepository()
+	activityMod := activity.NewWithRepository(activityRepo, activity.Deps{Profiles: profMod, Trips: tripsMod, Dispatch: dispatchMod,
+		Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), Log: log})
 
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(), approvedDriver: profMod.RequireApprovedDriver()},
-		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod)
+		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
-		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo}
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo}
 }
 
 // call sends a request and checks the response against the contract.

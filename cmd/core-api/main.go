@@ -22,6 +22,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/activity"
 	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/identity"
@@ -36,6 +37,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/uploads"
 	"github.com/icarri/icarri-backend/internal/profile"
+	"github.com/icarri/icarri-backend/internal/reviews"
 	"github.com/icarri/icarri-backend/internal/trips"
 	"github.com/icarri/icarri-backend/internal/wallet"
 )
@@ -117,6 +119,11 @@ func run() error {
 	identityMod.UseMe(profileMod.Me)
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
+	// Reviews reads bookings from trips, and trips shows ratings from reviews, so they are linked
+	// after both exist.
+	reviewsMod := reviews.New(pool, tripsMod, profileMod)
+	tripsMod.UseRatings(reviewsMod)
+	activityMod := activity.New(pool, activity.Deps{Profiles: profileMod, Trips: tripsMod, Dispatch: dispatchMod, Payments: paymentsClient, Log: log})
 
 	e := newServer(deps{
 		log:            log,
@@ -128,7 +135,7 @@ func run() error {
 		idem:           idempotency.NewPGStore(pool),
 		profileGuard:   profileMod.RequireComplete(),
 		approvedDriver: profileMod.RequireApprovedDriver(),
-	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod)
+	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

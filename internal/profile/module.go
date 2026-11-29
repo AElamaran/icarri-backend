@@ -81,6 +81,11 @@ func (m *Module) Card(ctx context.Context, userID uuid.UUID) (Card, error) {
 	return m.svc.Card(ctx, userID)
 }
 
+// SetRating stores a person's new average rating as a DRIVER or CUSTOMER (reviews).
+func (m *Module) SetRating(ctx context.Context, userID uuid.UUID, role string, avg *float64, count int) error {
+	return m.svc.SetRating(ctx, userID, role, avg, count)
+}
+
 // RequireApprovedDriver refuses driver endpoints that need an approved driver profile, such as
 // posting and running trips (403 driver_not_approved, TRIP-15). Onboarding doesn't use it.
 func (m *Module) RequireApprovedDriver() echo.MiddlewareFunc {

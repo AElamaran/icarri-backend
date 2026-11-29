@@ -2,7 +2,7 @@
 
 - **Status:** Built in part: posting, postings list, trip detail with passengers, start / depart /
   complete / cancel, arrived / onboard / no-show, cash received, and going online with heartbeats
-  (TRIP-01 to TRIP-03; a stale shift closes when read). Rating passengers and SOS come next.
+  (TRIP-01 to TRIP-03; a stale shift closes when read), rating passengers and SOS.
 - **Area:** driver
 - **Prototype screens:** Rides → Post Availability (online switch, post form, Your Active Postings, View Seat Map); Profile → Driver tools
 - **Modules:** dispatch, trips, fleet; payments (cash confirmation)

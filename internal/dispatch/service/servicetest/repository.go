@@ -181,6 +181,17 @@ func (r *Repository) RequestByKey(_ context.Context, customer uuid.UUID, key str
 	return repository.Request{}, repository.ErrNotFound
 }
 
+func (r *Repository) SearchingRequest(_ context.Context, customer uuid.UUID) (repository.Request, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, q := range r.requests {
+		if q.CustomerID == customer && q.Status == "SEARCHING" {
+			return *q, nil
+		}
+	}
+	return repository.Request{}, repository.ErrNotFound
+}
+
 func (r *Repository) SearchingNear(_ context.Context, at repository.Point, limit int) ([]uuid.UUID, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

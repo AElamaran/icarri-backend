@@ -272,6 +272,18 @@ func (s *Service) passenger(ctx context.Context, t Trip, b Booking) (Passenger, 
 	if b.PaymentStatus == "CASH_DUE" {
 		p.Actions = append(p.Actions, "PAYMENT_RECEIVED")
 	}
+	if s.ratings != nil && s.rateable(b) {
+		mine, err := s.myRating(ctx, b.ID, t.DriverID)
+		if err != nil {
+			return Passenger{}, err
+		}
+		if mine == nil {
+			p.Actions = append(p.Actions, "RATE")
+		}
+	}
+	if in(b.Status, contactBooking...) {
+		p.Actions = append(p.Actions, "SOS")
+	}
 	return p, nil
 }
 

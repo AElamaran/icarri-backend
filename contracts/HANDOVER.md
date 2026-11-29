@@ -103,7 +103,11 @@ developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the
 
 - Drive the buttons from `allowed_actions` on bookings, trips and passengers; the server checks
   every step again. A booking is `CONFIRMED` at once and paid at the end (`POST .../pay`).
-- `conversation_id` is null until chat is served, and `my_rating` until ratings are.
+- `conversation_id` is null until chat is served. `my_rating` is set once the user has rated; show
+  the Rate button only when `allowed_actions` has `RATE` (completed in the last 7 days, not rated).
+- SOS is offered while a booking is active; show the returned `emergency_number` (119) as well.
+- Recent Activity on Home and `/v1/me/activity` is empty until event projection runs; build the
+  list against the mock's examples.
 - Phone numbers appear only while a booking is active; never cache them.
 - Driver endpoints for trips need an approved driver: until then they answer 403
   `driver_not_approved`, so show onboarding instead.

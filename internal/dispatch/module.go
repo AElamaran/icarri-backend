@@ -1,11 +1,15 @@
 package dispatch
 
 import (
+	"context"
+
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/icarri/icarri-backend/internal/dispatch/handler"
 	"github.com/icarri/icarri-backend/internal/dispatch/internal/repository"
 	"github.com/icarri/icarri-backend/internal/dispatch/service"
+	"github.com/icarri/icarri-backend/internal/platform/api"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 )
@@ -39,3 +43,18 @@ func NewWithRepository(cfg Config, repo Repository, d Deps) *Module {
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+
+// ActiveRequest returns the customer's searching ride request, or nil (Home).
+func (m *Module) ActiveRequest(ctx context.Context, customerID uuid.UUID) (*api.CustomerRideRequest, error) {
+	v, err := m.svc.ActiveRequest(ctx, customerID)
+	if err != nil || v == nil {
+		return nil, err
+	}
+	r := handler.RequestAPI(*v)
+	return &r, nil
+}
+
+// DriverState reports whether the driver is online and how many offers wait for them (Home).
+func (m *Module) DriverState(ctx context.Context, driverID uuid.UUID) (online bool, pendingOffers int, err error) {
+	return m.svc.DriverState(ctx, driverID)
+}

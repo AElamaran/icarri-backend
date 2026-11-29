@@ -307,7 +307,7 @@ func TestBookSeats(t *testing.T) {
 		len(b.SeatLabels) != 1 || b.SeatLabels[0] != "6" || b.DriverPhone == nil || b.Ref[:3] != "BK-" {
 		t.Fatalf("booking: %+v %v", b.Booking, err)
 	}
-	if len(b.Actions) != 1 || b.Actions[0] != "CANCEL" {
+	if len(b.Actions) != 2 || b.Actions[0] != "CANCEL" || b.Actions[1] != "SOS" {
 		t.Fatalf("actions: %v", b.Actions)
 	}
 	seats, _ := f.svc.Seats(ctx(), trip.ID)

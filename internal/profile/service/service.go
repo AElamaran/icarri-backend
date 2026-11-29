@@ -27,6 +27,7 @@ type Repository interface {
 	Driver(ctx context.Context, userID uuid.UUID) (repository.Driver, error)
 	CreateDriver(ctx context.Context, userID uuid.UUID, operatorKind string, businessName *string) error
 	IDVerified(ctx context.Context, userID uuid.UUID) (bool, error)
+	SetRating(ctx context.Context, userID uuid.UUID, role string, avg *float64, count int) error
 }
 
 // Accounts is what the service needs from the identity module.
@@ -262,6 +263,15 @@ func (s *Service) Card(ctx context.Context, userID uuid.UUID) (Card, error) {
 		return Card{}, err
 	}
 	return c, nil
+}
+
+// SetRating stores a person's new average rating as a DRIVER or CUSTOMER (reviews); it joins the
+// caller's transaction.
+func (s *Service) SetRating(ctx context.Context, userID uuid.UUID, role string, avg *float64, count int) error {
+	if role != "DRIVER" && role != "CUSTOMER" {
+		return problem.Internal()
+	}
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.SetRating(ctx, userID, role, avg, count) })
 }
 
 // DriverApproved reports whether the user's driver profile is approved.
