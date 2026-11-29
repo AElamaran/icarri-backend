@@ -32,16 +32,37 @@ type AdminRepository interface {
 	ReviewDocument(ctx context.Context, docID uuid.UUID, to string, reviewer uuid.UUID, reason *string) error
 	FileKey(ctx context.Context, fileID uuid.UUID) (string, error)
 	Names(ctx context.Context, userID uuid.UUID) (repository.Names, error)
+	UsersByName(ctx context.Context, part string, after *repository.Cursor, limit int) ([]repository.NamedUser, error)
+	UserFacts(ctx context.Context, userID uuid.UUID) (repository.UserFacts, error)
 }
 
 // StaffAccounts is what the staff side needs from the identity module.
 type StaffAccounts interface {
-	Account(ctx context.Context, userID uuid.UUID) (AccountView, error)
+	// Accounts returns the users' accounts; unknown ids are left out.
+	Accounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]AccountView, error)
 	UserByPhone(ctx context.Context, phone string) (uuid.UUID, bool, error)
+	// Suspend and Reactivate join the caller's transaction; they return ErrNoAccount or
+	// ErrAccountStatus when they can't.
+	Suspend(ctx context.Context, userID uuid.UUID, reason string) error
+	Reactivate(ctx context.Context, userID uuid.UUID) error
 }
 
-// AccountView is the part of an account staff screens show.
-type AccountView struct{ PhoneHint string }
+// AccountView is the part of an account staff screens show: identifiers as hints only.
+type AccountView struct {
+	Status          string // ACTIVE, SUSPENDED, PENDING_DELETION, ANONYMISED
+	PhoneHint       string
+	EmailHint       *string
+	Roles           []string
+	CreatedAt       time.Time
+	LastLoginAt     *time.Time
+	SuspendedReason *string
+}
+
+// Errors StaffAccounts returns.
+var (
+	ErrNoAccount     = errors.New("profile: no such account")
+	ErrAccountStatus = errors.New("profile: account not in that status")
+)
 
 // FleetAdmin is what the staff side needs from the fleet module.
 type FleetAdmin interface {
@@ -122,12 +143,21 @@ func decodeCursor(s string) (*repository.Cursor, error) {
 	return &repository.Cursor{At: time.Unix(0, nanos), ID: u}, nil
 }
 
-func (a *Admin) summary(ctx context.Context, d repository.AdminDriver) (DriverSummary, error) {
-	acc, err := a.deps.Accounts.Account(ctx, d.UserID)
-	if err != nil {
-		return DriverSummary{}, err
+// summaries adds the phone hints, from one identity call per page.
+func (a *Admin) summaries(ctx context.Context, ds []repository.AdminDriver) ([]DriverSummary, error) {
+	ids := make([]uuid.UUID, len(ds))
+	for i, d := range ds {
+		ids[i] = d.UserID
 	}
-	return DriverSummary{AdminDriver: d, PhoneHint: acc.PhoneHint}, nil
+	accounts, err := a.deps.Accounts.Accounts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DriverSummary, len(ds))
+	for i, d := range ds {
+		out[i] = DriverSummary{AdminDriver: d, PhoneHint: accounts[d.UserID].PhoneHint}
+	}
+	return out, nil
 }
 
 // Drivers lists drivers, longest waiting first: by status (PENDING_REVIEW by default), or found
@@ -172,13 +202,8 @@ func (a *Admin) Drivers(ctx context.Context, status, query string, limit int, cu
 		last := rows[limit-1]
 		next = base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(last.SortAt.UnixNano(), 10) + "|" + last.UserID.String()))
 	}
-	out := make([]DriverSummary, len(rows))
-	for i, d := range rows {
-		if out[i], err = a.summary(ctx, d); err != nil {
-			return nil, "", err
-		}
-	}
-	return out, next, nil
+	out, err := a.summaries(ctx, rows)
+	return out, next, err
 }
 
 // Driver returns a driver with every document and vehicle.
@@ -190,11 +215,11 @@ func (a *Admin) Driver(ctx context.Context, userID uuid.UUID) (DriverDetail, err
 	if err != nil {
 		return DriverDetail{}, err
 	}
-	s, err := a.summary(ctx, d)
+	s, err := a.summaries(ctx, []repository.AdminDriver{d})
 	if err != nil {
 		return DriverDetail{}, err
 	}
-	out := DriverDetail{DriverSummary: s}
+	out := DriverDetail{DriverSummary: s[0]}
 	if out.Documents, err = a.repo.AdminDocuments(ctx, userID); err != nil {
 		return DriverDetail{}, err
 	}

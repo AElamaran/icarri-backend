@@ -51,6 +51,7 @@ func (r *Repository) CreateProfile(_ context.Context, id uuid.UUID, n repository
 	defer r.mu.Unlock()
 	r.Profiles[id] = n
 	r.Customers[id] = repository.Customer{CashPaymentAllowed: true}
+	r.meta(id)
 	return nil
 }
 

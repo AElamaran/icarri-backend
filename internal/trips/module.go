@@ -2,10 +2,12 @@ package trips
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/platform/api"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
@@ -45,13 +47,31 @@ type Module struct{ svc *service.Service }
 
 // New wires the module on PostgreSQL.
 func New(pool *pgxpool.Pool, d Deps) *Module {
-	return &Module{svc: service.New(service.DefaultConfig(), db.Pool{Pool: pool}, repository.New(pool), d)}
+	return &Module{svc: service.New(service.DefaultConfig(), db.Pool{Pool: pool}, repository.New(pool), adapt(d))}
 }
 
 // NewWithRepository wires the module on the given repository without database transactions
 // (end-to-end tests with an in-memory repository).
 func NewWithRepository(cfg Config, repo Repository, d Deps) *Module {
-	return &Module{svc: service.New(cfg, db.NoTx{}, repo, d)}
+	return &Module{svc: service.New(cfg, db.NoTx{}, repo, adapt(d))}
+}
+
+func adapt(d Deps) Deps {
+	if d.Phones != nil {
+		d.Phones = phones{d.Phones}
+	}
+	return d
+}
+
+// phones maps identity's "no such account" to the service's "no phone number".
+type phones struct{ service.Phones }
+
+func (p phones) Phone(ctx context.Context, userID uuid.UUID) (string, error) {
+	n, err := p.Phones.Phone(ctx, userID)
+	if errors.Is(err, identity.ErrNoAccount) {
+		return "", service.ErrNoPhone
+	}
+	return n, err
 }
 
 // Register adds the module's routes.

@@ -1,0 +1,306 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/icarri/icarri-backend/internal/platform/audit"
+	"github.com/icarri/icarri-backend/internal/platform/lktime"
+	"github.com/icarri/icarri-backend/internal/platform/problem"
+	"github.com/icarri/icarri-backend/internal/platform/reqctx"
+	"github.com/icarri/icarri-backend/internal/trips/internal/repository"
+)
+
+// AdminRepository is the storage the staff side needs.
+type AdminRepository interface {
+	AdminTrips(ctx context.Context, f repository.TripFilter, after *repository.Cursor, limit int) ([]repository.Trip, error)
+	AdminBookings(ctx context.Context, f repository.BookingFilter, after *repository.Cursor, limit int) ([]repository.Booking, error)
+	SOSAlerts(ctx context.Context, status string, after *repository.Cursor, limit int) ([]repository.SOSAlert, error)
+	SOSAlertByID(ctx context.Context, id uuid.UUID) (repository.SOSAlert, error)
+	AcknowledgeSOS(ctx context.Context, id, staff uuid.UUID) error
+	ResolveSOS(ctx context.Context, id uuid.UUID, outcome, notes string, staff uuid.UUID) error
+}
+
+// TripQuery is a staff trip search; zero fields match everything.
+type TripQuery struct {
+	Ref      string
+	DriverID *uuid.UUID
+	Date     *time.Time // a Sri Lanka calendar date
+}
+
+// BookingQuery is a staff booking search; zero fields match everything.
+type BookingQuery struct {
+	Ref        string
+	CustomerID *uuid.UUID
+	TripID     *uuid.UUID
+}
+
+// AdminBooking is a booking with its trip's reference.
+type AdminBooking struct {
+	Booking
+	TripRef string
+}
+
+// SOSAlert is an alert as stored.
+type SOSAlert = repository.SOSAlert
+
+// SOSView is an alert with who raised it and who is handling it.
+type SOSView struct {
+	SOSAlert
+	RaisedByName       string
+	RaisedByRole       string // CUSTOMER or DRIVER
+	Phone              string // the raiser's full number, so support can call back; empty if gone
+	AcknowledgedByName *string
+}
+
+// ErrNoPhone is what Phones returns when the account has no number any more.
+var ErrNoPhone = errors.New("trips: no phone number")
+
+func nonEmpty(s string) *string {
+	if s = strings.TrimSpace(s); s == "" {
+		return nil
+	}
+	return &s
+}
+
+func staffID(ctx context.Context) (uuid.UUID, error) {
+	p, ok := reqctx.PrincipalFrom(ctx)
+	if !ok {
+		return uuid.Nil, problem.Unauthenticated()
+	}
+	return p.UserID, nil
+}
+
+// AdminTrips finds trips by reference, or by driver and date, latest departure first.
+func (s *Service) AdminTrips(ctx context.Context, q TripQuery, limit int, cursor string) ([]Trip, string, error) {
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	f := repository.TripFilter{Ref: nonEmpty(q.Ref), DriverID: q.DriverID}
+	if q.Date != nil {
+		from := time.Date(q.Date.Year(), q.Date.Month(), q.Date.Day(), 0, 0, 0, 0, lktime.Zone)
+		to := from.AddDate(0, 0, 1)
+		f.From, f.To = &from, &to
+	}
+	n := pageSize(limit)
+	trips, err := s.repo.AdminTrips(ctx, f, after, n+1)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(trips) > n {
+		trips = trips[:n]
+		next = encodeCursor(trips[n-1].DepartureAt, trips[n-1].ID)
+	}
+	return trips, next, nil
+}
+
+// StaffCancelTrip cancels a trip that hasn't departed, and every live booking on it, as STAFF
+// with the reason, and records it in the audit log.
+func (s *Service) StaffCancelTrip(ctx context.Context, tripID uuid.UUID, reason string) (Trip, error) {
+	reason = strings.TrimSpace(reason)
+	if n := utf8.RuneCountInString(reason); n < 3 || n > 500 {
+		return Trip{}, problem.Validation(problem.FieldError{Field: "reason", Code: "length", Message: "Give a reason (3 to 500 characters)."})
+	}
+	err := s.tx.InTx(reqctx.WithReason(ctx, reason), func(ctx context.Context) error {
+		t, err := s.repo.LockTrip(ctx, tripID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return problem.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.cancelTrip(ctx, t, "STAFF", reason); err != nil {
+			return err
+		}
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: "trip.cancel", TargetType: "trip", TargetID: tripID.String(), Reason: &reason,
+			Before: map[string]string{"status": t.Status}, After: map[string]string{"status": "CANCELLED"}})
+	})
+	if err != nil {
+		return Trip{}, err
+	}
+	return s.repo.Trip(ctx, tripID)
+}
+
+// cancelTrip cancels a locked trip that hasn't departed and its live bookings, releasing seats.
+func (s *Service) cancelTrip(ctx context.Context, t Trip, by, reason string) error {
+	if !in(t.Status, "SCHEDULED", "BOARDING") {
+		return problem.InvalidState("A trip that has departed, finished or been cancelled can't be cancelled.")
+	}
+	if err := s.repo.SetTripStatus(ctx, t.ID, []string{"SCHEDULED", "BOARDING"}, "CANCELLED", &reason); err != nil {
+		return err
+	}
+	ids, err := s.repo.SetTripBookingsStatus(ctx, t.ID, repository.Change{From: liveBooking, To: "CANCELLED", CancelledBy: &by, Reason: &reason})
+	if err != nil {
+		return err
+	}
+	if err := s.repo.ReleaseSeats(ctx, ids); err != nil {
+		return err
+	}
+	return s.repo.Emit(ctx, "trip", t.ID, "trip.cancelled", map[string]any{"trip_id": t.ID, "cancelled_by": by, "cancelled_bookings": ids})
+}
+
+// AdminBookings finds bookings by reference, customer or trip, newest first.
+func (s *Service) AdminBookings(ctx context.Context, q BookingQuery, limit int, cursor string) ([]AdminBooking, string, error) {
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	n := pageSize(limit)
+	bookings, err := s.repo.AdminBookings(ctx, repository.BookingFilter{Ref: nonEmpty(q.Ref), CustomerID: q.CustomerID, TripID: q.TripID}, after, n+1)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(bookings) > n {
+		bookings = bookings[:n]
+		next = encodeCursor(bookings[n-1].CreatedAt, bookings[n-1].ID)
+	}
+	ids := make([]uuid.UUID, 0, len(bookings))
+	for _, b := range bookings {
+		ids = append(ids, b.TripID)
+	}
+	trips, err := s.repo.TripsByID(ctx, ids)
+	if err != nil {
+		return nil, "", err
+	}
+	out := make([]AdminBooking, len(bookings))
+	for i, b := range bookings {
+		out[i] = AdminBooking{Booking: b, TripRef: trips[b.TripID].Ref}
+	}
+	return out, next, nil
+}
+
+var sosStatuses = []string{"OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"}
+
+// SOSAlerts returns the alerts in a status (OPEN by default), oldest first.
+func (s *Service) SOSAlerts(ctx context.Context, status string, limit int, cursor string) ([]SOSView, string, error) {
+	if status == "" {
+		status = "OPEN"
+	}
+	if !in(status, sosStatuses...) {
+		return nil, "", problem.Validation(problem.FieldError{Field: "status", Code: "enum", Message: "Unknown status."})
+	}
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	n := pageSize(limit)
+	alerts, err := s.repo.SOSAlerts(ctx, status, after, n+1)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(alerts) > n {
+		alerts = alerts[:n]
+		next = encodeCursor(alerts[n-1].CreatedAt, alerts[n-1].ID)
+	}
+	names := map[uuid.UUID]string{}
+	out := make([]SOSView, len(alerts))
+	for i, a := range alerts {
+		if out[i], err = s.sosView(ctx, a, names); err != nil {
+			return nil, "", err
+		}
+	}
+	return out, next, nil
+}
+
+// AcknowledgeSOS marks an open alert as being handled by the signed-in staff member.
+func (s *Service) AcknowledgeSOS(ctx context.Context, id uuid.UUID) (SOSView, error) {
+	return s.sosChange(ctx, id, "sos.acknowledge", nil, func(ctx context.Context, me uuid.UUID) error {
+		return s.repo.AcknowledgeSOS(ctx, id, me)
+	})
+}
+
+// ResolveSOS closes an alert as RESOLVED or FALSE_ALARM with notes (ADM-09).
+func (s *Service) ResolveSOS(ctx context.Context, id uuid.UUID, outcome, notes string) (SOSView, error) {
+	notes = strings.TrimSpace(notes)
+	if n := utf8.RuneCountInString(notes); n < 3 || n > 2000 {
+		return SOSView{}, problem.Validation(problem.FieldError{Field: "notes", Code: "length", Message: "Say what happened (3 to 2000 characters)."})
+	}
+	if !in(outcome, "RESOLVED", "FALSE_ALARM") {
+		return SOSView{}, problem.Validation(problem.FieldError{Field: "outcome", Code: "enum", Message: "Choose RESOLVED or FALSE_ALARM."})
+	}
+	return s.sosChange(ctx, id, "sos.resolve", &notes, func(ctx context.Context, me uuid.UUID) error {
+		return s.repo.ResolveSOS(ctx, id, outcome, notes, me)
+	})
+}
+
+// sosChange runs an alert change and its audit entry in one transaction.
+func (s *Service) sosChange(ctx context.Context, id uuid.UUID, action string, reason *string, change func(ctx context.Context, me uuid.UUID) error) (SOSView, error) {
+	me, err := staffID(ctx)
+	if err != nil {
+		return SOSView{}, err
+	}
+	var before, after SOSAlert
+	err = s.tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if before, err = s.repo.SOSAlertByID(ctx, id); err != nil {
+			return err
+		}
+		if err := change(ctx, me); err != nil {
+			return err
+		}
+		if after, err = s.repo.SOSAlertByID(ctx, id); err != nil {
+			return err
+		}
+		return s.deps.Audit.Record(ctx, audit.Entry{Action: action, TargetType: "sos_alert", TargetID: id.String(), Reason: reason,
+			Before: map[string]string{"status": before.Status}, After: map[string]string{"status": after.Status}})
+	})
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return SOSView{}, problem.NotFound()
+	case errors.Is(err, repository.ErrStale):
+		return SOSView{}, problem.InvalidState("This alert is already " + strings.ToLower(before.Status) + ".")
+	case err != nil:
+		return SOSView{}, err
+	}
+	return s.sosView(ctx, after, map[uuid.UUID]string{})
+}
+
+// sosView adds names and the raiser's phone number; names caches names across a page.
+func (s *Service) sosView(ctx context.Context, a SOSAlert, names map[uuid.UUID]string) (SOSView, error) {
+	v := SOSView{SOSAlert: a, RaisedByRole: "DRIVER"}
+	if a.RaisedBy == a.CustomerID {
+		v.RaisedByRole = "CUSTOMER"
+	}
+	var err error
+	if v.RaisedByName, err = s.displayName(ctx, a.RaisedBy, names); err != nil {
+		return SOSView{}, err
+	}
+	if a.AcknowledgedBy != nil {
+		name, err := s.displayName(ctx, *a.AcknowledgedBy, names)
+		if err != nil {
+			return SOSView{}, err
+		}
+		v.AcknowledgedByName = &name
+	}
+	phone, err := s.deps.Phones.Phone(ctx, a.RaisedBy)
+	if err != nil && !errors.Is(err, ErrNoPhone) {
+		return SOSView{}, err
+	}
+	v.Phone = phone
+	return v, nil
+}
+
+// displayName is the person's card name, or empty before they have saved one.
+func (s *Service) displayName(ctx context.Context, id uuid.UUID, names map[uuid.UUID]string) (string, error) {
+	if n, ok := names[id]; ok {
+		return n, nil
+	}
+	c, err := s.deps.People.Card(ctx, id)
+	if p, ok := problem.As(err); ok && p.Code == problem.CodeProfileIncomplete {
+		err = nil
+	}
+	if err != nil {
+		return "", err
+	}
+	names[id] = c.DisplayName
+	return c.DisplayName, nil
+}

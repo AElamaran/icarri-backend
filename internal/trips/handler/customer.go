@@ -46,6 +46,8 @@ func (h *Handler) Register(g httpx.Groups) {
 	g.Driver.POST("/bookings/:bookingId/no-show", h.passengerStep(h.svc.MarkNoShow), approved)
 	g.Driver.POST("/bookings/:bookingId/payment-received", h.paymentReceived, approved, g.Idempotent)
 	g.Driver.POST("/bookings/:bookingId/sos", h.sos(true), approved)
+
+	h.registerAdmin(g)
 }
 
 func (h *Handler) places(c echo.Context) error {

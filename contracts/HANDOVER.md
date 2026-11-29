@@ -70,6 +70,9 @@ the generated folder is git-ignored in the app repositories.
 6. The access token lasts 15 minutes. On a 401, call `POST /v1/auth/token/refresh` **once**, then retry
    the request. Refresh tokens are single use. If the refresh fails, sign the user out.
 7. `POST /v1/auth/logout` on Log Out.
+8. Logout and suspension take effect at once, not when the access token expires: any signed-in call
+   can answer 401 `session_revoked` (sign the user out; don't refresh) or 403 `account_suspended`
+   (show the message and sign out; the user can't sign in again until support reactivates them).
 
 ## 6. Modes: customer and driver
 
@@ -199,6 +202,11 @@ heartbeat while online).
 
 Contract changes are pull requests in icarri-backend that list the changed operations. Additions
 don't break you. Anything breaking gets a new version and is agreed with you first.
+
+Changes so far:
+
+- **2026-11-29:** every `/v1/me/*` operation and `GET /v1/admin/me` now list 403 (`account_suspended`
+  for a suspended account). Additive; handle it like the other 403s.
 
 ## 13. Done checklist for a screen
 

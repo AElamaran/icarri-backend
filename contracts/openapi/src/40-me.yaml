@@ -14,6 +14,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     patch:
       operationId: meUpdate
       summary: Edit my name, email or language (and complete the profile)
@@ -34,6 +35,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -57,6 +59,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -78,6 +81,7 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Address' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       operationId: meCreateAddress
       summary: Save an address
@@ -98,6 +102,7 @@ paths:
               schema: { $ref: '#/components/schemas/Address' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -123,6 +128,7 @@ paths:
               schema: { $ref: '#/components/schemas/Address' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
@@ -137,6 +143,7 @@ paths:
           description: Removed.
           headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/me/emergency-contacts:
@@ -157,6 +164,7 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/EmergencyContact' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       operationId: meCreateEmergencyContact
       summary: Add an emergency contact
@@ -177,6 +185,7 @@ paths:
               schema: { $ref: '#/components/schemas/EmergencyContact' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -193,6 +202,7 @@ paths:
           description: Removed.
           headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/me/deletion-request:
@@ -213,6 +223,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DeletionRequestResult' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/me/activity:
@@ -238,6 +249,7 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ActivityItem' } }
                   next_cursor: { type: string, nullable: true, example: eyJ0IjoiMjAyNi0wOS0wMVQwOTozMDowMFoifQ }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/me/wallet:
@@ -255,6 +267,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Wallet' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
   /v1/me/wallet/transactions:
@@ -279,6 +292,7 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/WalletTransaction' } }
                   next_cursor: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
@@ -309,6 +323,7 @@ paths:
               schema: { $ref: '#/components/schemas/TopUp' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -329,6 +344,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TopUp' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
@@ -350,6 +366,7 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/SavedCard' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/me/conversations:
     get:
@@ -374,6 +391,7 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
                   next_cursor: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/me/conversations/{conversationId}/messages:
@@ -409,6 +427,7 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }
                   has_more: { type: boolean, example: false }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
@@ -431,6 +450,7 @@ paths:
               schema: { $ref: '#/components/schemas/ChatMessage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
@@ -458,6 +478,7 @@ paths:
           headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -484,6 +505,7 @@ paths:
                   next_cursor: { type: string, nullable: true }
                   unread_count: { type: integer, example: 2 }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/me/notifications/read-all:
     post:
@@ -496,6 +518,7 @@ paths:
           description: Done.
           headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/me/notification-preferences:
     get:
@@ -511,6 +534,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationPreferences' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       operationId: meUpdateNotificationPreferences
       summary: Change my notification preferences
@@ -530,6 +554,7 @@ paths:
               schema: { $ref: '#/components/schemas/NotificationPreferences' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /v1/me/push-tokens:
@@ -550,6 +575,7 @@ paths:
           headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
 components:

@@ -381,21 +381,7 @@ func (s *Service) CancelTrip(ctx context.Context, driverID, tripID uuid.UUID, re
 		if err != nil {
 			return err
 		}
-		if !in(t.Status, "SCHEDULED", "BOARDING") {
-			return problem.InvalidState("A trip that has departed can't be cancelled.")
-		}
-		if err := s.repo.SetTripStatus(ctx, tripID, []string{"SCHEDULED", "BOARDING"}, "CANCELLED", &reason); err != nil {
-			return err
-		}
-		by := "DRIVER"
-		ids, err := s.repo.SetTripBookingsStatus(ctx, tripID, repository.Change{From: liveBooking, To: "CANCELLED", CancelledBy: &by, Reason: &reason})
-		if err != nil {
-			return err
-		}
-		if err := s.repo.ReleaseSeats(ctx, ids); err != nil {
-			return err
-		}
-		return s.repo.Emit(ctx, "trip", tripID, "trip.cancelled", map[string]any{"trip_id": tripID, "cancelled_bookings": ids})
+		return s.cancelTrip(ctx, t, "DRIVER", reason)
 	})
 	if err != nil {
 		return DriverTrip{}, err

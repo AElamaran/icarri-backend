@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/fleet"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
@@ -54,6 +55,8 @@ type Repository interface {
 	SetPayment(ctx context.Context, bookingID uuid.UUID, method, status string, paymentID *uuid.UUID) error
 	BookingParties(ctx context.Context, bookingID uuid.UUID) (repository.Parties, error)
 	CreateSOS(ctx context.Context, bookingID, raisedBy uuid.UUID, lat, lng *float64) (repository.SOS, error)
+
+	AdminRepository
 }
 
 // Vehicles is what trips needs from the fleet module.
@@ -81,8 +84,9 @@ type Payments interface {
 type Deps struct {
 	Vehicles Vehicles
 	People   People
-	Phones   Phones
+	Phones   Phones // returns ErrNoPhone when the account has no number any more
 	Payments Payments
+	Audit    audit.Recorder // staff actions
 }
 
 // Config holds the spec's limits.

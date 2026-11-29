@@ -101,6 +101,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/StaffMe' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/admin/drivers:
     get:

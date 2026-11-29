@@ -51,6 +51,13 @@ type Repository interface {
 	CurrentLegalVersions(ctx context.Context) ([]repository.LegalVersion, error)
 	RecordConsent(ctx context.Context, userID uuid.UUID, consentType string, docID uuid.UUID, app string, ip *netip.Addr) error
 	HasConsented(ctx context.Context, userID, docID uuid.UUID) (bool, error)
+
+	// Staff screens.
+	StaffUsers(ctx context.Context, ids []uuid.UUID) ([]repository.StaffUser, error)
+	UserStatus(ctx context.Context, id uuid.UUID) (string, error)
+	SessionState(ctx context.Context, userID, sessionID uuid.UUID) (string, bool, error)
+	SetUserStatus(ctx context.Context, id uuid.UUID, from, to string, reason *string) error
+	RevokeUserSessions(ctx context.Context, userID uuid.UUID, reason string) error
 }
 
 // Service is the identity module's business logic.

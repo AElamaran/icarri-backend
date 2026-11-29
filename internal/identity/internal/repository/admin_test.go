@@ -1,0 +1,106 @@
+package repository_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/icarri/icarri-backend/internal/identity/internal/repository"
+	"github.com/icarri/icarri-backend/internal/platform/db"
+	"github.com/icarri/icarri-backend/internal/platform/dbtest"
+	"github.com/icarri/icarri-backend/internal/platform/reqctx"
+)
+
+// TestStaffQueriesAgainstPostgres runs the staff account queries on a real database as
+// msr_core_app: accounts with roles, session state, suspension and revoking every session.
+func TestStaffQueriesAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := reqctx.WithActorKind(context.Background(), "STAFF")
+	in := func(fn func(ctx context.Context) error) {
+		t.Helper()
+		if err := tx.InTx(ctx, fn); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	userID, sessionID, otherSession := uuid.New(), uuid.New(), uuid.New()
+	in(func(ctx context.Context) error {
+		if err := repo.CreateUser(ctx, repository.NewUser{ID: userID, PhoneEnc: []byte{1}, PhoneBidx: []byte("bidx-staff"), PhoneHint: "+94 77 ••• 0701", Language: "en"}); err != nil {
+			return err
+		}
+		for _, role := range []string{"DRIVER", "CUSTOMER"} {
+			if err := repo.GrantRole(ctx, userID, role); err != nil {
+				return err
+			}
+		}
+		for _, id := range []uuid.UUID{sessionID, otherSession} {
+			if err := repo.CreateSession(ctx, repository.Session{ID: id, UserID: userID, App: "MOBILE_APP", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+				return err
+			}
+			if err := repo.CreateRefreshToken(ctx, uuid.New(), id, []byte("hash-"+id.String()), time.Now().Add(time.Hour)); err != nil {
+				return err
+			}
+		}
+		return repo.RecordSignIn(ctx, userID)
+	})
+
+	users, err := repo.StaffUsers(ctx, []uuid.UUID{userID, uuid.New()})
+	if err != nil || len(users) != 1 {
+		t.Fatalf("staff users: %+v %v", users, err)
+	}
+	if u := users[0]; u.Status != "ACTIVE" || len(u.Roles) != 2 || u.Roles[0] != "CUSTOMER" || u.LastLoginAt == nil || u.CreatedAt.IsZero() || u.PhoneHint == "" {
+		t.Fatalf("staff user: %+v", u)
+	}
+
+	if status, open, err := repo.SessionState(ctx, userID, sessionID); err != nil || status != "ACTIVE" || !open {
+		t.Fatalf("open session: %s %v %v", status, open, err)
+	}
+	if _, open, err := repo.SessionState(ctx, userID, uuid.New()); err != nil || open {
+		t.Fatalf("unknown session: %v %v", open, err)
+	}
+	if _, _, err := repo.SessionState(ctx, uuid.New(), sessionID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("unknown user: %v", err)
+	}
+
+	// Suspension is guarded by the expected status and ends every session and refresh token.
+	reason := "Fraud report"
+	in(func(ctx context.Context) error {
+		if err := repo.SetUserStatus(ctx, userID, "ACTIVE", "SUSPENDED", &reason); err != nil {
+			return err
+		}
+		return repo.RevokeUserSessions(ctx, userID, "USER_SUSPENDED")
+	})
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		return repo.SetUserStatus(ctx, userID, "ACTIVE", "SUSPENDED", &reason)
+	}); !errors.Is(err, repository.ErrStale) {
+		t.Fatalf("suspend twice: %v", err)
+	}
+	if users, _ := repo.StaffUsers(ctx, []uuid.UUID{userID}); users[0].Status != "SUSPENDED" || users[0].SuspendedReason == nil || *users[0].SuspendedReason != reason {
+		t.Fatalf("suspended: %+v", users[0])
+	}
+	for _, id := range []uuid.UUID{sessionID, otherSession} {
+		if _, open, _ := repo.SessionState(ctx, userID, id); open {
+			t.Fatalf("session %s still open", id)
+		}
+		if tok, err := repo.RefreshTokenByHash(ctx, []byte("hash-"+id.String())); err != nil || !tok.Revoked || !tok.SessionRevoked {
+			t.Fatalf("refresh token of %s: %+v %v", id, tok, err)
+		}
+	}
+	var reasons int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM identity.sessions WHERE user_id = $1 AND revoke_reason = 'USER_SUSPENDED'`, userID).Scan(&reasons); err != nil || reasons != 2 {
+		t.Fatalf("revoke reasons: %d %v", reasons, err)
+	}
+
+	in(func(ctx context.Context) error { return repo.SetUserStatus(ctx, userID, "SUSPENDED", "ACTIVE", nil) })
+	if status, err := repo.UserStatus(ctx, userID); err != nil || status != "ACTIVE" {
+		t.Fatalf("reactivated: %s %v", status, err)
+	}
+	if users, _ := repo.StaffUsers(ctx, []uuid.UUID{userID}); users[0].SuspendedReason != nil {
+		t.Fatalf("reason kept after reactivation: %+v", users[0])
+	}
+}

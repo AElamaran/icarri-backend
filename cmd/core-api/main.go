@@ -124,7 +124,7 @@ func run() error {
 	})
 	identityMod.UseMe(profileMod.Me)
 	fleetMod.UseNames(profileMod)
-	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient})
+	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient, Audit: auditLog})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
 	profileMod.UseShifts(dispatchMod) // suspending a driver takes them offline
 	// Reviews reads bookings from trips, and trips shows ratings from reviews, so they are linked
@@ -144,6 +144,7 @@ func run() error {
 		profileGuard:   profileMod.RequireComplete(),
 		approvedDriver: profileMod.RequireApprovedDriver(),
 		can:            identityMod.RequirePermission,
+		active:         identityMod.RequireActive(),
 	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)

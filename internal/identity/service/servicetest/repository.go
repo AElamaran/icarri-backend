@@ -32,7 +32,10 @@ type Repository struct {
 // User is a stored user.
 type User struct {
 	repository.User
-	PhoneEnc []byte
+	PhoneEnc        []byte
+	Created         time.Time
+	LastLogin       *time.Time
+	SuspendedReason *string
 }
 
 // PhoneEnc returns a user's encrypted phone number.
@@ -92,7 +95,7 @@ func (m *Repository) CreateUser(_ context.Context, u repository.NewUser) error {
 		return &pgconn.PgError{Code: db.CodeUniqueViolation, ConstraintName: "users_phone_bidx_key"}
 	}
 	m.ByPhone[k] = u.ID
-	m.Users[u.ID] = &User{User: repository.User{ID: u.ID, Status: "ACTIVE", PhoneHint: u.PhoneHint, Language: u.Language}, PhoneEnc: u.PhoneEnc}
+	m.Users[u.ID] = &User{User: repository.User{ID: u.ID, Status: "ACTIVE", PhoneHint: u.PhoneHint, Language: u.Language}, PhoneEnc: u.PhoneEnc, Created: time.Now()}
 	return nil
 }
 
@@ -102,6 +105,7 @@ func (m *Repository) RecordSignIn(_ context.Context, id uuid.UUID) error {
 	if m.Users[id].Status == "PENDING_DELETION" {
 		m.Users[id].Status = "ACTIVE"
 	}
+	m.Users[id].LastLogin = now()
 	return nil
 }
 

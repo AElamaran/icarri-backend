@@ -42,8 +42,10 @@ type Repository interface {
 
 // StaffAccounts is what the staff screens need from the identity module.
 type StaffAccounts interface {
-	Account(ctx context.Context, userID uuid.UUID) (identity.Account, error)
+	StaffAccounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.StaffAccount, error)
 	UserByPhone(ctx context.Context, phone string) (uuid.UUID, bool, error)
+	Suspend(ctx context.Context, userID uuid.UUID, reason string) error
+	Reactivate(ctx context.Context, userID uuid.UUID) error
 }
 
 // FleetAdmin is what the driver review screen needs from the fleet module.
@@ -58,7 +60,7 @@ type Deps struct {
 	Vehicles  Vehicles
 	Cipher    Cipher
 	Uploads   Uploads
-	Staff     StaffAccounts     // staff screens: phone hints and phone search
+	Staff     StaffAccounts     // staff screens: accounts, phone search, suspension
 	Fleet     FleetAdmin        // staff screens: the driver's vehicles and their files
 	Downloads service.Downloads // staff screens: links to document files
 	Audit     audit.Recorder
@@ -71,12 +73,38 @@ type Module struct {
 	admin      *service.Admin
 }
 
-// staffAccounts adapts identity to what the staff side reads.
+// staffAccounts adapts identity's accounts and errors to the staff side's.
 type staffAccounts struct{ StaffAccounts }
 
-func (s staffAccounts) Account(ctx context.Context, userID uuid.UUID) (service.AccountView, error) {
-	a, err := s.StaffAccounts.Account(ctx, userID)
-	return service.AccountView{PhoneHint: a.PhoneHint}, err
+func (s staffAccounts) Accounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]service.AccountView, error) {
+	accounts, err := s.StaffAccounts.StaffAccounts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]service.AccountView, len(accounts))
+	for id, a := range accounts {
+		out[id] = service.AccountView{Status: a.Status, PhoneHint: a.PhoneHint, EmailHint: a.EmailHint, Roles: a.Roles,
+			CreatedAt: a.CreatedAt, LastLoginAt: a.LastLoginAt, SuspendedReason: a.SuspendedReason}
+	}
+	return out, nil
+}
+
+func (s staffAccounts) Suspend(ctx context.Context, userID uuid.UUID, reason string) error {
+	return accountError(s.StaffAccounts.Suspend(ctx, userID, reason))
+}
+
+func (s staffAccounts) Reactivate(ctx context.Context, userID uuid.UUID) error {
+	return accountError(s.StaffAccounts.Reactivate(ctx, userID))
+}
+
+func accountError(err error) error {
+	switch {
+	case errors.Is(err, identity.ErrNoAccount):
+		return service.ErrNoAccount
+	case errors.Is(err, identity.ErrWrongStatus):
+		return service.ErrAccountStatus
+	}
+	return err
 }
 
 // fleetFiles adapts fleet's "no such file" to the service's.

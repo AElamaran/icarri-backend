@@ -24,6 +24,7 @@ type Repository struct {
 	bookings map[uuid.UUID]*bookingRow
 	seq      int
 	Outbox   []string // event types, in order
+	sos      map[uuid.UUID]*repository.SOSAlert
 }
 
 type place struct {
@@ -46,7 +47,8 @@ type bookingRow struct {
 
 // NewRepository returns a repository with a few places: Colombo with its suburbs, Kandy, Galle.
 func NewRepository() *Repository {
-	r := &Repository{Cards: map[uuid.UUID]repository.Card{}, trips: map[uuid.UUID]*tripRow{}, bookings: map[uuid.UUID]*bookingRow{}}
+	r := &Repository{Cards: map[uuid.UUID]repository.Card{}, trips: map[uuid.UUID]*tripRow{}, bookings: map[uuid.UUID]*bookingRow{},
+		sos: map[uuid.UUID]*repository.SOSAlert{}}
 	colombo := int32(1)
 	for _, p := range []place{
 		{Place: repository.Place{ID: 1, Name: "Colombo", Kind: "CITY", Lat: 6.9271, Lng: 79.8612}},
@@ -321,11 +323,15 @@ func (r *Repository) BookingParties(_ context.Context, id uuid.UUID) (repository
 		Status: b.Status, CompletedAt: b.CompletedAt}, nil
 }
 
-func (r *Repository) CreateSOS(_ context.Context, bookingID, _ uuid.UUID, _, _ *float64) (repository.SOS, error) {
+func (r *Repository) CreateSOS(_ context.Context, bookingID, raisedBy uuid.UUID, lat, lng *float64) (repository.SOS, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.Outbox = append(r.Outbox, "sos.created")
-	return repository.SOS{ID: uuid.New(), BookingID: bookingID, Status: "OPEN", CreatedAt: time.Now()}, nil
+	b := r.bookings[bookingID]
+	s := &repository.SOSAlert{ID: uuid.New(), BookingID: bookingID, BookingRef: b.Ref, RaisedBy: raisedBy, CustomerID: b.CustomerID,
+		Lat: lat, Lng: lng, Status: "OPEN", CreatedAt: time.Now()}
+	r.sos[s.ID] = s
+	return repository.SOS{ID: s.ID, BookingID: bookingID, Status: s.Status, CreatedAt: s.CreatedAt}, nil
 }
 
 // MoveDeparture changes a trip's departure, as if time had passed (tests).

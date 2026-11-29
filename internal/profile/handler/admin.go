@@ -34,6 +34,7 @@ func (h *Admin) Register(g httpx.Groups) {
 	g.Admin.POST("/driver-documents/:documentId/approve", h.reviewDocument(true), kyc)
 	g.Admin.POST("/driver-documents/:documentId/reject", h.reviewDocument(false), kyc)
 	g.Admin.GET("/files/:fileId/download", h.download, kyc)
+	h.registerUsers(g)
 }
 
 func utc(t *time.Time) *time.Time {

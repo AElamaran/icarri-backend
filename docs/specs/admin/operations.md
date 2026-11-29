@@ -1,8 +1,10 @@
 # ADM: Admin portal operations
 
-- **Status:** Built in part: staff sign-in and driver review (drivers, vehicles and their documents,
-  suspend and reinstate, file download links), each with a permission check and an audit entry.
-  Users, trips, bookings, SOS, payouts, commission rules, reference data and the audit log are next.
+- **Status:** Built in part: staff sign-in; driver review (drivers, vehicles and their documents,
+  suspend and reinstate, file download links); users (search, overview, suspend, reactivate); trip
+  and booking lookup and cancelling a trip; the SOS queue. Each write has a permission check and an
+  audit entry. Payouts, refunds, commission rules, reference data and the audit log are next.
+  Suspension and logout also end access tokens at once (every signed-in request checks the session).
 - **Area:** admin
 - **Prototype screens:** none (the prototype covers the user apps); built in icarri-web `apps/admin`
 - **Modules:** identity, profile, fleet, trips, payments (via the Core API)

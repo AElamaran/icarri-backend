@@ -188,3 +188,41 @@ func (r *Repository) FileKey(_ context.Context, fileID uuid.UUID) (string, error
 	}
 	return "", repository.ErrNotFound
 }
+
+func (r *Repository) UsersByName(_ context.Context, part string, after *repository.Cursor, limit int) ([]repository.NamedUser, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []repository.NamedUser
+	for id, n := range r.Profiles {
+		created := *r.meta(id).created
+		if !strings.Contains(strings.ToLower(n.FullName), strings.ToLower(part)) || after != nil && !later(created, id, after) {
+			continue
+		}
+		out = append(out, repository.NamedUser{UserID: id, FullName: n.FullName, CreatedAt: created})
+	}
+	slices.SortFunc(out, func(a, b repository.NamedUser) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.UserID.String(), b.UserID.String())
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (r *Repository) UserFacts(_ context.Context, userID uuid.UUID) (repository.UserFacts, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, ok := r.Profiles[userID]
+	if !ok {
+		return repository.UserFacts{}, repository.ErrNotFound
+	}
+	c := r.Customers[userID]
+	f := repository.UserFacts{FullName: n.FullName, CashAllowed: c.CashPaymentAllowed}
+	if d, ok := r.Drivers[userID]; ok {
+		f.DriverStatus = &d.Status
+	}
+	return f, nil
+}

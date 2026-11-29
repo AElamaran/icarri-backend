@@ -101,6 +101,7 @@ func newApp(t *testing.T) *app {
 	tripsRepo := tripstest.NewRepository()
 	tripsMod := trips.NewWithRepository(trips.DefaultConfig(), tripsRepo, trips.Deps{
 		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),
+		Audit: rec,
 	})
 
 	dispatchRepo := dispatchtest.NewRepository()
@@ -113,7 +114,7 @@ func newApp(t *testing.T) *app {
 		Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), Log: log})
 
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(),
-		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission},
+		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission, active: idMod.RequireActive()},
 		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
 		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, audit: rec}

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -24,15 +25,20 @@ import (
 // Public types other modules use.
 type (
 	Account = service.Account
-	Contact = service.Contact
-	Config  = service.Config
-	MeFunc  = handler.MeFunc
+	// StaffAccount is an account as staff screens show it.
+	StaffAccount = service.StaffAccount
+	Contact      = service.Contact
+	Config       = service.Config
+	MeFunc       = handler.MeFunc
 	// Repository is the storage the module needs; tests pass an in-memory one.
 	Repository = service.Repository
 )
 
-// ErrNoAccount means the user doesn't exist.
-var ErrNoAccount = service.ErrNoAccount
+// Errors other modules may check.
+var (
+	ErrNoAccount   = service.ErrNoAccount   // the user doesn't exist
+	ErrWrongStatus = service.ErrWrongStatus // suspend an account that isn't active, or reactivate one that isn't suspended
+)
 
 // Deps are what the module needs.
 type Deps struct {
@@ -89,6 +95,47 @@ func (m *Module) RequirePermission(permission string) echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
+}
+
+// RequireActive refuses an access token whose session has ended (401 session_revoked) or whose
+// account is suspended (403 account_suspended), so logout and suspension take effect at once
+// rather than when the token expires (ADM-07). It runs after the token check on signed-in groups.
+func (m *Module) RequireActive() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			p, ok := reqctx.PrincipalFrom(c.Request().Context())
+			if !ok {
+				return problem.Unauthenticated()
+			}
+			switch err := m.svc.Allowed(c.Request().Context(), p.UserID, p.SessionID); {
+			case errors.Is(err, service.ErrNoAccount):
+				return problem.Unauthenticated()
+			case errors.Is(err, service.ErrSessionEnded):
+				return problem.SessionRevoked()
+			case errors.Is(err, service.ErrSuspended):
+				return problem.AccountSuspended()
+			case err != nil:
+				return err
+			}
+			return next(c)
+		}
+	}
+}
+
+// StaffAccounts returns the accounts of the users for staff screens; unknown ids are left out.
+func (m *Module) StaffAccounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]StaffAccount, error) {
+	return m.svc.StaffAccounts(ctx, ids)
+}
+
+// Suspend suspends an active account and revokes its sessions (ADM-07); it joins the caller's
+// transaction. ErrNoAccount or ErrWrongStatus when it can't.
+func (m *Module) Suspend(ctx context.Context, userID uuid.UUID, reason string) error {
+	return m.svc.Suspend(ctx, userID, reason)
+}
+
+// Reactivate makes a suspended account active again; it joins the caller's transaction.
+func (m *Module) Reactivate(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Reactivate(ctx, userID)
 }
 
 // UserByPhone finds a user by exact phone number through the blind index (ADM-11); false when

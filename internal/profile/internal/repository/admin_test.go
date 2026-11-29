@@ -156,3 +156,47 @@ func TestAdminAgainstPostgres(t *testing.T) {
 		t.Fatalf("lock unknown driver: %v", err)
 	}
 }
+
+// TestUsersAgainstPostgres runs the staff user queries: search by name and the profile facts.
+func TestUsersAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	customer, driver := uuid.New(), uuid.New()
+	err := tx.InTx(ctx, func(ctx context.Context) error {
+		if err := repo.CreateProfile(ctx, customer, repository.Names{FullName: "Ravi Kumar"}); err != nil {
+			return err
+		}
+		if err := repo.CreateProfile(ctx, driver, repository.Names{FullName: "Ravindu Silva"}); err != nil {
+			return err
+		}
+		return repo.CreateDriver(ctx, driver, "INDIVIDUAL", nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	users, err := repo.UsersByName(ctx, "ravi", nil, 10)
+	if err != nil || len(users) != 2 || users[0].CreatedAt.IsZero() {
+		t.Fatalf("by name: %+v %v", users, err)
+	}
+	if page, err := repo.UsersByName(ctx, "ravi", &repository.Cursor{At: users[0].CreatedAt, ID: users[0].UserID}, 10); err != nil ||
+		len(page) != 1 || page[0].UserID != users[1].UserID {
+		t.Fatalf("second page: %+v %v", page, err)
+	}
+	if none, err := repo.UsersByName(ctx, "_", nil, 10); err != nil || len(none) != 0 {
+		t.Fatalf("an underscore is literal: %+v %v", none, err)
+	}
+
+	f, err := repo.UserFacts(ctx, customer)
+	if err != nil || f.FullName != "Ravi Kumar" || !f.CashAllowed || f.DriverStatus != nil {
+		t.Fatalf("customer facts: %+v %v", f, err)
+	}
+	if f, err := repo.UserFacts(ctx, driver); err != nil || f.DriverStatus == nil || *f.DriverStatus != "ONBOARDING" {
+		t.Fatalf("driver facts: %+v %v", f, err)
+	}
+	if _, err := repo.UserFacts(ctx, uuid.New()); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("no profile yet: %v", err)
+	}
+}

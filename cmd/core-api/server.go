@@ -31,6 +31,8 @@ type deps struct {
 	approvedDriver echo.MiddlewareFunc
 	// can checks a staff permission on admin routes.
 	can func(permission string) echo.MiddlewareFunc
+	// active refuses suspended accounts on every signed-in group, even with a valid access token.
+	active echo.MiddlewareFunc
 }
 
 func newServer(d deps, modules ...httpx.Module) *echo.Echo {
@@ -58,6 +60,10 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 	if d.approvedDriver != nil {
 		approved = d.approvedDriver
 	}
+	active := pass
+	if d.active != nil {
+		active = d.active
+	}
 	can := func(string) echo.MiddlewareFunc { return pass }
 	if d.can != nil {
 		can = d.can
@@ -71,11 +77,11 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 	g := httpx.Groups{
 		Auth:      v1.Group("/auth", validate),
 		Ref:       v1.Group("/ref", validate),
-		Me:        v1.Group("/me", user, validate),
-		Customer:  v1.Group("/customer", user, authn.RequireRole(reqctx.RoleCustomer), authn.ActAs("CUSTOMER"), guard, validate),
-		Driver:    v1.Group("/driver", user, authn.RequireRole(reqctx.RoleDriver), authn.ActAs("DRIVER"), guard, validate),
+		Me:        v1.Group("/me", user, active, validate),
+		Customer:  v1.Group("/customer", user, authn.RequireRole(reqctx.RoleCustomer), authn.ActAs("CUSTOMER"), active, guard, validate),
+		Driver:    v1.Group("/driver", user, authn.RequireRole(reqctx.RoleDriver), authn.ActAs("DRIVER"), active, guard, validate),
 		AdminAuth: v1.Group("/admin/auth", validate),
-		Admin:     v1.Group("/admin", staff, validate),
+		Admin:     v1.Group("/admin", staff, active, validate),
 
 		ApprovedDriver: approved,
 		Can:            can,

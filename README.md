@@ -27,7 +27,8 @@ built from, and the design documents.
 | Core API: ratings, SOS, customer and driver Home | Done ([internal/reviews](internal/reviews), [internal/activity](internal/activity)) |
 | Payments service (wallet, top-ups with a fake card provider, ride payments, earnings, payouts) | Done ([cmd/payments](cmd/payments), [internal/payments](internal/payments)) |
 | Admin API: staff sign-in, driver and vehicle review (KYC), permission checks, audit log | Done ([internal/profile](internal/profile), [internal/fleet](internal/fleet), [internal/platform/audit](internal/platform/audit)) |
-| Admin API: users, trips, SOS, payouts, commission rules, reference data; chat, profile extras, background jobs | Next |
+| Admin API: users and suspension, trip and booking lookup, cancelling trips, SOS queue | Done ([internal/profile](internal/profile), [internal/trips](internal/trips), [internal/identity](internal/identity)) |
+| Admin API: payouts, refunds, commission rules, reference data, audit log; chat, profile extras, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

@@ -19,9 +19,15 @@ import (
 
 type fakeStaffAccounts struct{}
 
-func (fakeStaffAccounts) Account(context.Context, uuid.UUID) (AccountView, error) {
-	return AccountView{PhoneHint: "•••• 4567"}, nil
+func (fakeStaffAccounts) Accounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]AccountView, error) {
+	out := map[uuid.UUID]AccountView{}
+	for _, id := range ids {
+		out[id] = AccountView{Status: "ACTIVE", PhoneHint: "•••• 4567"}
+	}
+	return out, nil
 }
+func (fakeStaffAccounts) Suspend(context.Context, uuid.UUID, string) error { return nil }
+func (fakeStaffAccounts) Reactivate(context.Context, uuid.UUID) error      { return nil }
 func (fakeStaffAccounts) UserByPhone(context.Context, string) (uuid.UUID, bool, error) {
 	return uuid.Nil, false, nil
 }

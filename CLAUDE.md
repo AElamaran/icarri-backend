@@ -113,6 +113,9 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
   approve / reject drivers, vehicles and documents, suspend (takes the driver offline via
   `dispatch.TakeOffline`) and reinstate. Admin routes check a permission with `g.Can(code)`
   (identity `RequirePermission`); staff writes go to `platform/audit` in the same transaction.
-- Next: admin users, trips, SOS, payouts and commission rules (needs Payments RPCs), reference
-  data and audit log; chat, profile extras (addresses, emergency contacts), background jobs
-  (outbox relay into activity, expiries, weekly payouts).
+- Done: admin users (profile, through identity's `StaffAccounts` / `Suspend` / `Reactivate`), trip
+  and booking lookup, staff trip cancel and the SOS queue (trips). Every signed-in group runs
+  identity `RequireActive`: the session must be open and the account not suspended.
+- Next: admin payouts, refunds and commission rules (needs Payments RPCs), reference data and audit
+  log; chat, profile extras (addresses, emergency contacts), background jobs (outbox relay into
+  activity, expiries, weekly payouts).
