@@ -23,8 +23,9 @@ built from, and the design documents.
 | Core API foundation (server, guards, errors, validation, idempotency, tokens, encryption) | Done ([cmd/core-api](cmd/core-api), [internal/platform](internal/platform)) |
 | Core API: sign-in, profile, driver onboarding and vehicles, wallet and earnings | Done ([internal/](internal)) |
 | Core API: Find a Ride, bookings, posting and running trips, paying by wallet or cash | Done ([internal/trips](internal/trips)) |
+| Core API: going online, on-demand ride requests and offers | Done ([internal/dispatch](internal/dispatch)) |
 | Payments service (wallet, top-ups with a fake card provider, ride payments, earnings, payouts) | Done ([cmd/payments](cmd/payments), [internal/payments](internal/payments)) |
-| Going online, ride requests, ratings and SOS, Home and Activity, admin portal API, background jobs | Next |
+| Ratings and SOS, Home and Activity, chat, profile extras, admin portal API, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

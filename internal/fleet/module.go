@@ -25,6 +25,8 @@ type (
 	TripVehicle = service.TripVehicle
 	// TripSeat is one seat a trip can offer.
 	TripSeat = service.TripSeat
+	// VehicleType is a kind of vehicle and its seat limits.
+	VehicleType = service.VehicleType
 )
 
 // Module is the fleet module: wiring and its public API.
@@ -47,6 +49,11 @@ func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
 // TripVehicle returns the driver's approved vehicle and its seats (trips).
 func (m *Module) TripVehicle(ctx context.Context, driverID, vehicleID uuid.UUID) (TripVehicle, error) {
 	return m.svc.TripVehicle(ctx, driverID, vehicleID)
+}
+
+// VehicleTypes lists the active vehicle types (dispatch checks ride requests against them).
+func (m *Module) VehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	return m.svc.VehicleTypes(ctx)
 }
 
 // OnboardingItem reports the driver's best vehicle for the onboarding checklist (profile module).

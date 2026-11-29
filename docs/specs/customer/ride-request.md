@@ -1,6 +1,7 @@
 # REQ: On-demand ride requests (customer requests, nearby drivers respond)
 
-- **Status:** Ready
+- **Status:** Built. Until a background worker exists, offers expire, pass to the next driver and
+  requests end when someone polls (the customer's request, or a nearby driver's offers).
 - **Area:** customer and driver
 - **Prototype screens:** Rides → "Can't find a match? Request a ride now", my request card; driver Incoming Ride Requests
 - **Modules:** dispatch, trips

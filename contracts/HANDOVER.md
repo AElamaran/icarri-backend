@@ -108,6 +108,16 @@ developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the
 - Driver endpoints for trips need an approved driver: until then they answer 403
   `driver_not_approved`, so show onboarding instead.
 
+### Going online and ride requests
+
+- Drivers: `PUT /v1/driver/shift` to go online with a vehicle and location, then
+  `PUT /v1/driver/shift/location` every 30 seconds; after 3 minutes without one the shift closes.
+  Poll `GET /v1/driver/offers` every 10 seconds while online; each offer waits 60 seconds.
+- Customers: after `POST /v1/customer/ride-requests`, poll `GET /v1/customer/ride-requests/{id}`
+  every 5 seconds until it is `ACCEPTED` (then follow `booking_id` with the booking endpoints),
+  `NO_DRIVER_FOUND`, `CANCELLED` or `EXPIRED`. Polling is also what moves offers on to the next
+  driver until live updates arrive, so keep polling while the screen is open.
+
 ### Wallet top-ups and payouts
 
 1. `POST /v1/me/wallet/top-ups` with an `Idempotency-Key` returns `checkout_url` and status `PENDING`.

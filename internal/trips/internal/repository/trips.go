@@ -89,7 +89,8 @@ type NewTrip struct {
 	Price         int64
 	Currency      string
 	Notes         *string
-	Seats         []Seat // every seat of the vehicle; the bookable ones are offered
+	Seats         []Seat     // every seat of the vehicle; the bookable ones are offered
+	FromRequest   *uuid.UUID // the accepted ride request of an ON_DEMAND trip; nil for posted trips
 }
 
 // CreateTrip posts a SCHEDULED trip with its seats. ErrOverlap when the driver or the vehicle
@@ -107,16 +108,16 @@ func (r *Repository) CreateTrip(ctx context.Context, n NewTrip) (uuid.UUID, erro
 		INSERT INTO trips.trips (trip_ref, kind, driver_user_id, vehicle_id, vehicle_type_code, vehicle_display_name, vehicle_plate_no,
 		                         seat_selection, origin_place_id, origin_label, origin_point, destination_place_id, destination_label,
 		                         destination_point, departure_at, est_arrival_at, price_per_seat_cents, currency, seats_total,
-		                         seats_available, notes)
-		VALUES ($1, 'SCHEDULED', $2, $3, $4, $5, $6, $7,
+		                         seats_available, notes, source_ride_request_id)
+		VALUES ($1, CASE WHEN $22::uuid IS NULL THEN 'SCHEDULED' ELSE 'ON_DEMAND' END, $2, $3, $4, $5, $6, $7,
 		        $8, $9, ST_SetSRID(ST_MakePoint($10, $11), 4326)::geography,
 		        $12, $13, ST_SetSRID(ST_MakePoint($14, $15), 4326)::geography,
-		        $16, $17, $18, $19, $20, $20, $21)
+		        $16, $17, $18, $19, $20, $20, $21, $22)
 		RETURNING id`,
 		n.Ref, n.DriverID, n.VehicleID, n.VehicleType, n.VehicleName, n.PlateNo, n.SeatSelection,
 		n.Origin.PlaceID, n.Origin.Label, n.Origin.Lng, n.Origin.Lat,
 		n.Destination.PlaceID, n.Destination.Label, n.Destination.Lng, n.Destination.Lat,
-		n.DepartureAt, n.EstArrivalAt, n.Price, n.Currency, offered, n.Notes).Scan(&id)
+		n.DepartureAt, n.EstArrivalAt, n.Price, n.Currency, offered, n.Notes, n.FromRequest).Scan(&id)
 	if c, ok := db.ConstraintError(err, db.CodeExclusionViolation); ok && (c == "trips_driver_overlap_excl" || c == "trips_vehicle_overlap_excl") {
 		return uuid.Nil, ErrOverlap
 	}
@@ -178,7 +179,7 @@ func (r *Repository) SearchTrips(ctx context.Context, s Search) ([]Trip, error) 
 		at, id = &s.After.At, &s.After.ID
 	}
 	return collectTrips(db.Q(ctx, r.pool).Query(ctx, `SELECT `+tripColumns+tripFrom+`
-		 WHERE t.status = 'SCHEDULED'
+		 WHERE t.status = 'SCHEDULED' AND t.kind = 'SCHEDULED'
 		   AND t.origin_place_id = ANY($1::integer[]) AND t.destination_place_id = ANY($2::integer[])
 		   AND t.departure_at >= greatest($3::timestamptz, $5::timestamptz) AND t.departure_at < $4
 		   AND t.seats_available >= $6
@@ -208,6 +209,17 @@ func (r *Repository) DriverTrips(ctx context.Context, driverID uuid.UUID, upcomi
 		 WHERE t.driver_user_id = $1 AND t.status IN ('COMPLETED', 'CANCELLED')
 		   AND ($2::timestamptz IS NULL OR (t.departure_at, t.id) < ($2, $3::uuid))
 		 ORDER BY t.departure_at DESC, t.id DESC LIMIT $4`, driverID, at, id, limit))
+}
+
+// DriverBusy reports whether the driver is on a trip now, or has accepted a ride request they
+// haven't finished: such drivers get no new ride requests.
+func (r *Repository) DriverBusy(ctx context.Context, driverID uuid.UUID) (bool, error) {
+	var busy bool
+	err := db.Q(ctx, r.pool).QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM trips.trips
+		                WHERE driver_user_id = $1
+		                  AND (status IN ('BOARDING', 'IN_PROGRESS') OR (kind = 'ON_DEMAND' AND status = 'SCHEDULED')))`, driverID).Scan(&busy)
+	return busy, err
 }
 
 // Seats returns a trip's seats and whether each is taken.

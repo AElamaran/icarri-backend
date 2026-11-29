@@ -22,6 +22,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
@@ -115,6 +116,7 @@ func run() error {
 	profileMod := profile.New(pool, profile.Deps{Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	identityMod.UseMe(profileMod.Me)
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient})
+	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
 
 	e := newServer(deps{
 		log:            log,
@@ -126,7 +128,7 @@ func run() error {
 		idem:           idempotency.NewPGStore(pool),
 		profileGuard:   profileMod.RequireComplete(),
 		approvedDriver: profileMod.RequireApprovedDriver(),
-	}, identityMod, profileMod, fleetMod, walletMod, tripsMod)
+	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

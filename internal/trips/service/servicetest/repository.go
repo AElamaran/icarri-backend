@@ -122,8 +122,12 @@ func (r *Repository) CreateTrip(_ context.Context, n repository.NewTrip) (uuid.U
 		}
 	}
 	id := uuid.New()
+	kind := "SCHEDULED"
+	if n.FromRequest != nil {
+		kind = "ON_DEMAND"
+	}
 	r.trips[id] = &tripRow{Trip: repository.Trip{
-		ID: id, Ref: n.Ref, Kind: "SCHEDULED", Status: "SCHEDULED", DriverID: n.DriverID, VehicleID: n.VehicleID,
+		ID: id, Ref: n.Ref, Kind: kind, Status: "SCHEDULED", DriverID: n.DriverID, VehicleID: n.VehicleID,
 		VehicleType: n.VehicleType, VehicleName: n.VehicleName, PlateNo: n.PlateNo, SeatSelection: n.SeatSelection,
 		Origin: n.Origin, Destination: n.Destination, DepartureAt: n.DepartureAt, EstArrivalAt: n.EstArrivalAt,
 		Price: n.Price, Currency: n.Currency, SeatsTotal: offered, SeatsAvailable: offered, Notes: n.Notes,
@@ -212,7 +216,7 @@ func (r *Repository) SearchTrips(_ context.Context, s repository.Search) ([]repo
 		earliest = s.EarliestDeparture
 	}
 	all := r.sorted(func(t *tripRow) bool {
-		return t.Status == "SCHEDULED" && contains(s.FromPlaces, t.Origin.PlaceID) && contains(s.ToPlaces, t.Destination.PlaceID) &&
+		return t.Status == "SCHEDULED" && t.Kind == "SCHEDULED" && contains(s.FromPlaces, t.Origin.PlaceID) && contains(s.ToPlaces, t.Destination.PlaceID) &&
 			!t.DepartureAt.Before(earliest) && t.DepartureAt.Before(s.DayEnd) && t.SeatsAvailable >= s.Seats &&
 			(s.VehicleType == nil || *s.VehicleType == t.VehicleType) && t.DriverID != s.ExcludeDriver
 	}, true)
@@ -293,6 +297,17 @@ func (r *Repository) SetTripStatus(_ context.Context, id uuid.UUID, from []strin
 		t.CancelledAt, t.CancelReason = &now, reason
 	}
 	return nil
+}
+
+func (r *Repository) DriverBusy(_ context.Context, driver uuid.UUID) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range r.trips {
+		if t.DriverID == driver && (t.Status == "BOARDING" || t.Status == "IN_PROGRESS" || (t.Kind == "ON_DEMAND" && t.Status == "SCHEDULED")) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // MoveDeparture changes a trip's departure, as if time had passed (tests).

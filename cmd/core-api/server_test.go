@@ -18,6 +18,8 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/icarri/icarri-backend/contracts"
+	"github.com/icarri/icarri-backend/internal/dispatch"
+	dispatchtest "github.com/icarri/icarri-backend/internal/dispatch/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/fleet"
 	fleettest "github.com/icarri/icarri-backend/internal/fleet/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/identity"
@@ -51,6 +53,7 @@ type app struct {
 	profiles *profiletest.Repository
 	fleet    *fleettest.Repository
 	trips    *tripstest.Repository
+	dispatch *dispatchtest.Repository
 }
 
 func newApp(t *testing.T) *app {
@@ -88,10 +91,13 @@ func newApp(t *testing.T) *app {
 		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),
 	})
 
+	dispatchRepo := dispatchtest.NewRepository()
+	dispatchMod := dispatch.NewWithRepository(dispatch.DefaultConfig(), dispatchRepo, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profMod})
+
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(), approvedDriver: profMod.RequireApprovedDriver()},
-		idMod, profMod, fleetMod, walletMod, tripsMod)
+		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
-		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo}
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo}
 }
 
 // call sends a request and checks the response against the contract.

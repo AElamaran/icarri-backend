@@ -1,8 +1,12 @@
 package trips
 
 import (
+	"context"
+
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/icarri/icarri-backend/internal/platform/api"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/trips/handler"
@@ -18,6 +22,10 @@ type (
 	Repository = service.Repository
 	// Config holds the booking and posting limits.
 	Config = service.Config
+	// OnDemand is an accepted ride request to turn into a trip and its booking.
+	OnDemand = service.OnDemand
+	// Endpoint is a pickup, drop-off, origin or destination.
+	Endpoint = service.Endpoint
 )
 
 // DefaultConfig is the spec's limits.
@@ -39,3 +47,24 @@ func NewWithRepository(cfg Config, repo Repository, d Deps) *Module {
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+
+// CreateOnDemand turns an accepted ride request into a trip and a booking, in the caller's
+// transaction (dispatch).
+func (m *Module) CreateOnDemand(ctx context.Context, o OnDemand) (tripID, bookingID uuid.UUID, err error) {
+	return m.svc.CreateOnDemand(ctx, o)
+}
+
+// DriverBusy reports whether the driver is on a trip or has an accepted ride to do (dispatch).
+func (m *Module) DriverBusy(ctx context.Context, driverID uuid.UUID) (bool, error) {
+	return m.svc.DriverBusy(ctx, driverID)
+}
+
+// DriverTrip returns the driver's trip in the contract's shape (dispatch answers an accepted
+// offer with it).
+func (m *Module) DriverTrip(ctx context.Context, driverID, tripID uuid.UUID) (api.DriverTrip, error) {
+	t, err := m.svc.DriverTrip(ctx, driverID, tripID)
+	if err != nil {
+		return api.DriverTrip{}, err
+	}
+	return handler.DriverTripAPI(t), nil
+}

@@ -103,5 +103,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
   cash), posting trips and running them (boarding, passengers, depart, complete, cancel, cash
   received). Fleet gives `TripVehicle`, profile gives `Card` and `RequireApprovedDriver`, identity
   gives `Phone`.
-- Next: going online (dispatch shift), ride requests and offers, ratings and SOS, Home and Activity,
+- Done: dispatch (`internal/dispatch`): shifts with heartbeats, ride requests, offers to the 5
+  nearest eligible drivers, first acceptance wins and becomes an ON_DEMAND trip via
+  `trips.CreateOnDemand`. Expiry runs on read until a worker exists.
+- Next: ratings and SOS, Home and Activity, chat, profile extras (addresses, emergency contacts),
   admin API (approvals, payouts), background jobs.

@@ -34,6 +34,9 @@ func passenger(p service.Passenger) api.Passenger {
 	return out
 }
 
+// DriverTripAPI is a driver's trip in the contract's shape (dispatch answers an accepted offer with it).
+func DriverTripAPI(d service.DriverTrip) api.DriverTrip { return driverTrip(d) }
+
 func driverTrip(d service.DriverTrip) api.DriverTrip {
 	s := driverTripSummary(d.Trip)
 	out := api.DriverTrip{

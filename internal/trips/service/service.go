@@ -40,6 +40,7 @@ type Repository interface {
 	DriverTrips(ctx context.Context, driverID uuid.UUID, upcoming bool, after *repository.Cursor, limit int) ([]repository.Trip, error)
 	Seats(ctx context.Context, tripID uuid.UUID) ([]repository.Seat, error)
 	SetTripStatus(ctx context.Context, tripID uuid.UUID, from []string, to string, reason *string) error
+	DriverBusy(ctx context.Context, driverID uuid.UUID) (bool, error)
 
 	FreeSeats(ctx context.Context, tripID uuid.UUID, n int) ([]int, error)
 	CreateBooking(ctx context.Context, n repository.NewBooking) (uuid.UUID, error)
