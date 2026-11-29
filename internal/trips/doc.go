@@ -9,9 +9,15 @@
 //
 // HTTP: /v1/customer/trips/*, /v1/customer/bookings/*, /v1/driver/trips/*.
 //
-// Rules: a booking that takes money is a saga. Hold the seats (HELD), ask
-// Payments to hold the funds with the booking's idempotency key, then mark it
-// CONFIRMED, or release the seats on failure or expiry. The database prevents
-// double-booking a seat (exclusion and unique constraints); do not rely on
-// application locks for it.
+// Rules: in Phase 1 a booking is CONFIRMED at once and paid at the end of the
+// ride (specs BOOK and TRIP): by wallet through the Payments service (charged
+// first, with the request's idempotency key, then recorded here), or by cash
+// that the driver confirms. HELD and EXPIRED are kept for prepaid bookings.
+// The database prevents double-booking a seat, overselling and overlapping
+// trips (unique, check and exclusion constraints); application locks on the
+// trip row only make the answers clearer, never the safety.
+//
+// Driver and passenger cards (trips.user_cards) are copied from the profile
+// module when a driver posts or a customer books, so search results and
+// passenger lists need no call per row.
 package trips

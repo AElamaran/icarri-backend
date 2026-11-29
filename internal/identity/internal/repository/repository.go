@@ -68,6 +68,16 @@ type NewUser struct {
 
 // CreateUser inserts a verified-phone user. A concurrent sign-in of the same new phone loses on
 // users_phone_bidx_key; the caller retries the lookup.
+// PhoneEnc returns the user's encrypted phone number, or ErrNotFound.
+func (r *Repository) PhoneEnc(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	var enc []byte
+	err := db.Q(ctx, r.pool).QueryRow(ctx, `SELECT phone_enc FROM identity.users WHERE id = $1`, id).Scan(&enc)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return enc, err
+}
+
 func (r *Repository) CreateUser(ctx context.Context, u NewUser) error {
 	_, err := db.Q(ctx, r.pool).Exec(ctx, `
 		INSERT INTO identity.users (id, phone_enc, phone_bidx, phone_hint, phone_verified_at, preferred_locale)

@@ -27,6 +27,19 @@ type Account struct {
 var ErrNoAccount = errors.New("identity: no such account")
 
 // Account returns a user's identity data.
+// Phone returns the user's phone number in E.164, for showing to the other party of an active
+// booking. Callers must not log or store it.
+func (s *Service) Phone(ctx context.Context, userID uuid.UUID) (string, error) {
+	enc, err := s.repo.PhoneEnc(ctx, userID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return "", ErrNoAccount
+	}
+	if err != nil {
+		return "", err
+	}
+	return s.pii.Open(enc, columnPhone)
+}
+
 func (s *Service) Account(ctx context.Context, userID uuid.UUID) (Account, error) {
 	u, err := s.repo.UserByID(ctx, userID)
 	if errors.Is(err, repository.ErrNotFound) {

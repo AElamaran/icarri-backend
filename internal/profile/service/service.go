@@ -225,6 +225,54 @@ func (s *Service) ApplyAsDriver(ctx context.Context, userID uuid.UUID, operatorK
 	return s.Me(ctx, userID)
 }
 
+// Card is how a person appears to the other party of a trip.
+type Card struct {
+	DisplayName         string // business name for business operators, else the full name
+	Verified            bool   // approved driver
+	DriverRatingAvg     *float64
+	DriverRatingCount   int
+	CustomerRatingAvg   *float64
+	CustomerRatingCount int
+	CashPaymentAllowed  bool
+}
+
+// Card returns the user's card (trips keeps a copy for search results and passenger lists).
+func (s *Service) Card(ctx context.Context, userID uuid.UUID) (Card, error) {
+	names, err := s.repo.Names(ctx, userID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return Card{}, problem.ProfileIncomplete()
+	}
+	if err != nil {
+		return Card{}, err
+	}
+	c := Card{DisplayName: names.FullName, CashPaymentAllowed: true}
+	switch d, err := s.repo.Driver(ctx, userID); {
+	case err == nil:
+		c.Verified, c.DriverRatingAvg, c.DriverRatingCount = d.Status == "APPROVED", d.RatingAvg, d.RatingCount
+		if d.BusinessName != nil && *d.BusinessName != "" {
+			c.DisplayName = *d.BusinessName
+		}
+	case !errors.Is(err, repository.ErrNotFound):
+		return Card{}, err
+	}
+	switch cp, err := s.repo.Customer(ctx, userID); {
+	case err == nil:
+		c.CustomerRatingAvg, c.CustomerRatingCount, c.CashPaymentAllowed = cp.RatingAvg, cp.RatingCount, cp.CashPaymentAllowed
+	case !errors.Is(err, repository.ErrNotFound):
+		return Card{}, err
+	}
+	return c, nil
+}
+
+// DriverApproved reports whether the user's driver profile is approved.
+func (s *Service) DriverApproved(ctx context.Context, userID uuid.UUID) (bool, error) {
+	d, err := s.repo.Driver(ctx, userID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && d.Status == "APPROVED", err
+}
+
 // Complete reports whether the user has saved their name (PROF-11 guard).
 func (s *Service) Complete(ctx context.Context, userID uuid.UUID) (bool, error) {
 	_, err := s.repo.Names(ctx, userID)

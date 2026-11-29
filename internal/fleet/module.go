@@ -21,6 +21,10 @@ type (
 	Repository = service.Repository
 	// Uploads takes ownership of finished uploads.
 	Uploads = service.Uploads
+	// TripVehicle is an approved vehicle a driver may post a trip with, and its seats.
+	TripVehicle = service.TripVehicle
+	// TripSeat is one seat a trip can offer.
+	TripSeat = service.TripSeat
 )
 
 // Module is the fleet module: wiring and its public API.
@@ -39,6 +43,11 @@ func NewWithRepository(repo Repository, up Uploads) *Module {
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+
+// TripVehicle returns the driver's approved vehicle and its seats (trips).
+func (m *Module) TripVehicle(ctx context.Context, driverID, vehicleID uuid.UUID) (TripVehicle, error) {
+	return m.svc.TripVehicle(ctx, driverID, vehicleID)
+}
 
 // OnboardingItem reports the driver's best vehicle for the onboarding checklist (profile module).
 func (m *Module) OnboardingItem(ctx context.Context, driverID uuid.UUID) (OnboardingItem, error) {

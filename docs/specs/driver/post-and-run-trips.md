@@ -1,6 +1,8 @@
 # TRIP: Driver goes online, posts trips and runs them
 
-- **Status:** Ready
+- **Status:** Built in part: posting, postings list, trip detail with passengers, start / depart /
+  complete / cancel, arrived / onboard / no-show and cash received. Going online (TRIP-01 to TRIP-03),
+  rating passengers and SOS come next.
 - **Area:** driver
 - **Prototype screens:** Rides → Post Availability (online switch, post form, Your Active Postings, View Seat Map); Profile → Driver tools
 - **Modules:** dispatch, trips, fleet; payments (cash confirmation)

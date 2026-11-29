@@ -22,8 +22,9 @@ built from, and the design documents.
 | API contract for the apps (126 operations) and mock server | Done ([contracts/HANDOVER.md](contracts/HANDOVER.md)) |
 | Core API foundation (server, guards, errors, validation, idempotency, tokens, encryption) | Done ([cmd/core-api](cmd/core-api), [internal/platform](internal/platform)) |
 | Core API: sign-in, profile, driver onboarding and vehicles, wallet and earnings | Done ([internal/](internal)) |
+| Core API: Find a Ride, bookings, posting and running trips, paying by wallet or cash | Done ([internal/trips](internal/trips)) |
 | Payments service (wallet, top-ups with a fake card provider, ride payments, earnings, payouts) | Done ([cmd/payments](cmd/payments), [internal/payments](internal/payments)) |
-| Trips and bookings, ride requests, admin portal API, background jobs | Next |
+| Going online, ride requests, ratings and SOS, Home and Activity, admin portal API, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

@@ -66,6 +66,11 @@ func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc, func() handler.MeFunc { return m.me }).Register(g)
 }
 
+// Phone returns a user's phone number (trips shows it to the other party while a booking is active).
+func (m *Module) Phone(ctx context.Context, userID uuid.UUID) (string, error) {
+	return m.svc.Phone(ctx, userID)
+}
+
 // Account returns a user's identity data (other modules).
 func (m *Module) Account(ctx context.Context, userID uuid.UUID) (Account, error) {
 	return m.svc.Account(ctx, userID)

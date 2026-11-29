@@ -30,23 +30,38 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 // VehicleType is a row of ref.vehicle_types.
 type VehicleType struct {
-	Code          string
-	Name          string
-	MaxCapacity   int
-	SeatSelection bool
-	Active        bool
+	Code            string
+	Name            string
+	NameSi, NameTa  string
+	DefaultCapacity int
+	MaxCapacity     int
+	SeatSelection   bool
+	Active          bool
 }
 
-// VehicleType returns a vehicle type, or ErrNotFound.
-func (r *Repository) VehicleType(ctx context.Context, code string) (VehicleType, error) {
+const vehicleTypeColumns = `code, name_en, name_si, name_ta, default_capacity, max_capacity, seat_selection, is_active`
+
+func scanVehicleType(row pgx.Row) (VehicleType, error) {
 	var t VehicleType
-	err := db.Q(ctx, r.pool).QueryRow(ctx, `
-		SELECT code, name_en, max_capacity, seat_selection, is_active FROM ref.vehicle_types WHERE code = $1`, code).Scan(
-		&t.Code, &t.Name, &t.MaxCapacity, &t.SeatSelection, &t.Active)
+	err := row.Scan(&t.Code, &t.Name, &t.NameSi, &t.NameTa, &t.DefaultCapacity, &t.MaxCapacity, &t.SeatSelection, &t.Active)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return VehicleType{}, ErrNotFound
 	}
 	return t, err
+}
+
+// VehicleType returns a vehicle type, or ErrNotFound.
+func (r *Repository) VehicleType(ctx context.Context, code string) (VehicleType, error) {
+	return scanVehicleType(db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+vehicleTypeColumns+` FROM ref.vehicle_types WHERE code = $1`, code))
+}
+
+// VehicleTypes returns the active vehicle types in display order.
+func (r *Repository) VehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `SELECT `+vehicleTypeColumns+` FROM ref.vehicle_types WHERE is_active ORDER BY sort_order, code`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (VehicleType, error) { return scanVehicleType(r) })
 }
 
 // PlateTaken reports whether an active (not retired) vehicle has the normalised plate.
@@ -207,6 +222,22 @@ func (r *Repository) Vehicle(ctx context.Context, driverID, vehicleID uuid.UUID)
 		return Vehicle{}, ErrNotFound
 	}
 	return v, err
+}
+
+// LayoutSeats returns the seats of the vehicle's seat layout, or none when it has no layout.
+func (r *Repository) LayoutSeats(ctx context.Context, vehicleID uuid.UUID) ([]LayoutSeat, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `
+		SELECT s.seat_no, s.label, s.grid_row, s.grid_col, s.seat_kind, s.is_bookable
+		  FROM fleet.vehicles v JOIN fleet.seat_layout_seats s ON s.layout_id = v.seat_layout_id
+		 WHERE v.id = $1
+		 ORDER BY s.seat_no`, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (LayoutSeat, error) {
+		var s LayoutSeat
+		return s, r.Scan(&s.No, &s.Label, &s.Row, &s.Col, &s.Kind, &s.Bookable)
+	})
 }
 
 // Document is a vehicle document.

@@ -27,6 +27,7 @@ type Repository struct {
 
 type row struct {
 	repository.Vehicle
+	layout  *uuid.UUID
 	plate   string
 	seq     int // insertion order, newest last
 	drivers map[uuid.UUID]bool
@@ -36,11 +37,11 @@ type row struct {
 func NewRepository() *Repository {
 	return &Repository{
 		Types: map[string]repository.VehicleType{
-			"BIKE":          {Code: "BIKE", Name: "Bike", MaxCapacity: 1, Active: true},
-			"THREE_WHEELER": {Code: "THREE_WHEELER", Name: "3-Wheeler", MaxCapacity: 3, Active: true},
-			"CAR":           {Code: "CAR", Name: "Car", MaxCapacity: 6, Active: true},
-			"VAN":           {Code: "VAN", Name: "Van", MaxCapacity: 18, SeatSelection: true, Active: true},
-			"BUS":           {Code: "BUS", Name: "Bus", MaxCapacity: 60, SeatSelection: true, Active: true},
+			"BIKE":          {Code: "BIKE", Name: "Bike", DefaultCapacity: 1, MaxCapacity: 1, Active: true},
+			"THREE_WHEELER": {Code: "THREE_WHEELER", Name: "3-Wheeler", DefaultCapacity: 3, MaxCapacity: 3, Active: true},
+			"CAR":           {Code: "CAR", Name: "Car", DefaultCapacity: 4, MaxCapacity: 6, Active: true},
+			"VAN":           {Code: "VAN", Name: "Van", DefaultCapacity: 14, MaxCapacity: 18, SeatSelection: true, Active: true},
+			"BUS":           {Code: "BUS", Name: "Bus", DefaultCapacity: 45, MaxCapacity: 60, SeatSelection: true, Active: true},
 		},
 		Templates: map[uuid.UUID]bool{}, Layouts: map[uuid.UUID]repository.NewLayout{},
 		vehicles: map[uuid.UUID]*row{}, now: time.Now,
@@ -71,6 +72,16 @@ func (r *Repository) VehicleType(_ context.Context, code string) (repository.Veh
 		return repository.VehicleType{}, repository.ErrNotFound
 	}
 	return t, nil
+}
+
+func (r *Repository) VehicleTypes(context.Context) ([]repository.VehicleType, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []repository.VehicleType
+	for _, code := range []string{"BIKE", "THREE_WHEELER", "CAR", "VAN", "BUS"} {
+		out = append(out, r.Types[code])
+	}
+	return out, nil
 }
 
 func (r *Repository) PlateTaken(_ context.Context, plate string) (bool, error) {
@@ -122,7 +133,7 @@ func (r *Repository) CreateVehicle(_ context.Context, v repository.NewVehicle) (
 		l := r.Layouts[*v.SeatLayoutID]
 		out.Layout = &repository.Layout{Rows: l.Rows, Cols: l.Cols, Seats: l.TotalSeats}
 	}
-	r.vehicles[id] = &row{Vehicle: out, plate: v.PlateNormalized, seq: len(r.vehicles), drivers: map[uuid.UUID]bool{v.OwnerID: true}}
+	r.vehicles[id] = &row{Vehicle: out, layout: v.SeatLayoutID, plate: v.PlateNormalized, seq: len(r.vehicles), drivers: map[uuid.UUID]bool{v.OwnerID: true}}
 	return id, nil
 }
 
@@ -188,6 +199,25 @@ func (r *Repository) AddDocument(_ context.Context, d repository.NewDocument) (r
 	r.documents = append(r.documents, doc)
 	r.Files = append(r.Files, d.Files...)
 	return doc, nil
+}
+
+func (r *Repository) LayoutSeats(_ context.Context, vehicleID uuid.UUID) ([]repository.LayoutSeat, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	v, ok := r.vehicles[vehicleID]
+	if !ok || v.layout == nil {
+		return nil, nil
+	}
+	return r.Layouts[*v.layout].Seats, nil
+}
+
+// Approve approves a vehicle, as staff review would (tests).
+func (r *Repository) Approve(vehicleID uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if v, ok := r.vehicles[vehicleID]; ok {
+		v.Status = "APPROVED"
+	}
 }
 
 // SetDocumentStatus changes a document's status, as staff review would (tests).

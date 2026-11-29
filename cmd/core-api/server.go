@@ -27,6 +27,8 @@ type deps struct {
 
 	// profileGuard refuses customer and driver endpoints until the profile is complete.
 	profileGuard echo.MiddlewareFunc
+	// approvedDriver refuses driver routes that need an approved driver profile.
+	approvedDriver echo.MiddlewareFunc
 }
 
 func newServer(d deps, modules ...httpx.Module) *echo.Echo {
@@ -50,6 +52,10 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 	if d.profileGuard != nil {
 		guard = d.profileGuard
 	}
+	approved := pass
+	if d.approvedDriver != nil {
+		approved = d.approvedDriver
+	}
 	idempotent := pass
 	if d.idem != nil {
 		idempotent = idempotency.Middleware(d.idem, 24*time.Hour, d.log)
@@ -64,6 +70,8 @@ func newServer(d deps, modules ...httpx.Module) *echo.Echo {
 		Driver:    v1.Group("/driver", user, authn.RequireRole(reqctx.RoleDriver), authn.ActAs("DRIVER"), guard, validate),
 		AdminAuth: v1.Group("/admin/auth", validate),
 		Admin:     v1.Group("/admin", staff, validate),
+
+		ApprovedDriver: approved,
 
 		User:       user,
 		Staff:      staff,

@@ -34,6 +34,7 @@ type Config struct {
 type Repository interface {
 	UserByPhoneIndex(ctx context.Context, bidx []byte) (repository.User, error)
 	UserByID(ctx context.Context, id uuid.UUID) (repository.User, error)
+	PhoneEnc(ctx context.Context, id uuid.UUID) ([]byte, error)
 	CreateUser(ctx context.Context, u repository.NewUser) error
 	RecordSignIn(ctx context.Context, userID uuid.UUID) error
 	UpdateContact(ctx context.Context, userID uuid.UUID, email *repository.Email, language *string) error

@@ -23,6 +23,7 @@ import (
 // Repository is the storage the service needs.
 type Repository interface {
 	VehicleType(ctx context.Context, code string) (repository.VehicleType, error)
+	VehicleTypes(ctx context.Context) ([]repository.VehicleType, error)
 	PlateTaken(ctx context.Context, normalized string) (bool, error)
 	TemplateLayout(ctx context.Context, typeCode string, seats int) (uuid.UUID, error)
 	CreateLayout(ctx context.Context, l repository.NewLayout) (uuid.UUID, error)
@@ -32,6 +33,7 @@ type Repository interface {
 	Documents(ctx context.Context, vehicleIDs []uuid.UUID) ([]repository.Document, error)
 	AddDocument(ctx context.Context, d repository.NewDocument) (repository.Document, error)
 	SetStatus(ctx context.Context, vehicleID uuid.UUID, from, to string) error
+	LayoutSeats(ctx context.Context, vehicleID uuid.UUID) ([]repository.LayoutSeat, error)
 }
 
 // Uploads takes ownership of finished uploads (platform/uploads).
@@ -54,6 +56,14 @@ func New(tx db.Transactor, repo Repository, up Uploads) *Service {
 
 // Document is a vehicle document.
 type Document = repository.Document
+
+// VehicleType is a kind of vehicle and its seat limits.
+type VehicleType = repository.VehicleType
+
+// VehicleTypes lists the vehicle types for filters and the add-vehicle form.
+func (s *Service) VehicleTypes(ctx context.Context) ([]VehicleType, error) {
+	return s.repo.VehicleTypes(ctx)
+}
 
 // Vehicle is a vehicle with its current documents.
 type Vehicle struct {
@@ -369,6 +379,59 @@ func MissingDocuments(docs []repository.Document, today time.Time) []string {
 		}
 	}
 	return missing
+}
+
+// TripVehicle is an approved vehicle a driver may post a trip with, and its seats.
+type TripVehicle struct {
+	ID            uuid.UUID
+	TypeCode      string
+	DisplayName   string // Toyota HiAce
+	PlateNo       string
+	Capacity      int
+	SeatSelection bool       // customers pick seats on a seat map (vans, buses)
+	Seats         []TripSeat // the layout's seats, or 1..capacity in one row
+}
+
+// TripSeat is one seat a trip can offer. Seat 0 is the driver's (not bookable).
+type TripSeat struct {
+	No       int
+	Label    string
+	Row, Col int
+	Bookable bool
+}
+
+// TripVehicle returns the driver's vehicle for a trip: it must be theirs (or assigned to them),
+// 404 otherwise, and approved, 409 invalid_state otherwise (TRIP-02).
+func (s *Service) TripVehicle(ctx context.Context, driverID, vehicleID uuid.UUID) (TripVehicle, error) {
+	v, err := s.repo.Vehicle(ctx, driverID, vehicleID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return TripVehicle{}, problem.NotFound()
+	}
+	if err != nil {
+		return TripVehicle{}, err
+	}
+	if v.Status != "APPROVED" {
+		return TripVehicle{}, problem.InvalidState("This vehicle isn't approved yet.")
+	}
+	vt, err := s.repo.VehicleType(ctx, v.TypeCode)
+	if err != nil {
+		return TripVehicle{}, err
+	}
+	out := TripVehicle{ID: v.ID, TypeCode: v.TypeCode, DisplayName: v.Make + " " + v.Model, PlateNo: v.PlateNo,
+		Capacity: v.Capacity, SeatSelection: vt.SeatSelection}
+	layout, err := s.repo.LayoutSeats(ctx, v.ID)
+	if err != nil {
+		return TripVehicle{}, err
+	}
+	for _, l := range layout {
+		out.Seats = append(out.Seats, TripSeat{No: l.No, Label: l.Label, Row: l.Row, Col: l.Col, Bookable: l.Bookable})
+	}
+	if len(out.Seats) == 0 {
+		for n := 1; n <= v.Capacity; n++ {
+			out.Seats = append(out.Seats, TripSeat{No: n, Label: fmt.Sprint(n), Row: 1, Col: n, Bookable: true})
+		}
+	}
+	return out, nil
 }
 
 // OnboardingItem is the vehicle line of a driver's onboarding checklist.

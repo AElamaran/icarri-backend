@@ -73,6 +73,35 @@ func (m *Module) Register(g httpx.Groups) {
 	handler.NewOnboarding(m.onboarding).Register(g)
 }
 
+// Card is how a person appears to the other party of a trip.
+type Card = service.Card
+
+// Card returns the user's card (trips).
+func (m *Module) Card(ctx context.Context, userID uuid.UUID) (Card, error) {
+	return m.svc.Card(ctx, userID)
+}
+
+// RequireApprovedDriver refuses driver endpoints that need an approved driver profile, such as
+// posting and running trips (403 driver_not_approved, TRIP-15). Onboarding doesn't use it.
+func (m *Module) RequireApprovedDriver() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			p, ok := reqctx.PrincipalFrom(c.Request().Context())
+			if !ok {
+				return problem.Unauthenticated()
+			}
+			approved, err := m.svc.DriverApproved(c.Request().Context(), p.UserID)
+			if err != nil {
+				return err
+			}
+			if !approved {
+				return problem.DriverNotApproved()
+			}
+			return next(c)
+		}
+	}
+}
+
 // Me builds the signed-in user's profile in the contract's shape (identity uses it after sign-in).
 func (m *Module) Me(ctx context.Context, userID uuid.UUID) (api.Me, error) {
 	me, err := m.svc.Me(ctx, userID)

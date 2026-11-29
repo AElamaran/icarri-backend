@@ -64,15 +64,16 @@ func (r *Repository) UpdateNames(ctx context.Context, userID uuid.UUID, fullName
 
 // Customer is the customer profile.
 type Customer struct {
-	RatingAvg   *float64
-	RatingCount int
+	RatingAvg          *float64
+	RatingCount        int
+	CashPaymentAllowed bool // switched off after repeated cash no-shows
 }
 
 // Customer returns the customer profile, or ErrNotFound.
 func (r *Repository) Customer(ctx context.Context, userID uuid.UUID) (Customer, error) {
 	var c Customer
 	err := db.Q(ctx, r.pool).QueryRow(ctx,
-		`SELECT rating_avg::float8, rating_count FROM profile.customer_profiles WHERE user_id = $1`, userID).Scan(&c.RatingAvg, &c.RatingCount)
+		`SELECT rating_avg::float8, rating_count, cash_payment_allowed FROM profile.customer_profiles WHERE user_id = $1`, userID).Scan(&c.RatingAvg, &c.RatingCount, &c.CashPaymentAllowed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Customer{}, ErrNotFound
 	}

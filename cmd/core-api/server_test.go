@@ -33,6 +33,8 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/uploads/uploadstest"
 	"github.com/icarri/icarri-backend/internal/profile"
 	profiletest "github.com/icarri/icarri-backend/internal/profile/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/trips"
+	tripstest "github.com/icarri/icarri-backend/internal/trips/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/wallet"
 )
 
@@ -44,6 +46,11 @@ type app struct {
 	idRepo   *servicetest.Repository
 	objects  *uploadstest.Objects // the bucket; tests PUT files to signed URLs here
 	payments *paymentstest.Server // the Payments service, reached over HTTP
+
+	// In-memory storage, for arranging what staff would do (approvals) or time passing.
+	profiles *profiletest.Repository
+	fleet    *fleettest.Repository
+	trips    *tripstest.Repository
 }
 
 func newApp(t *testing.T) *app {
@@ -66,17 +73,25 @@ func newApp(t *testing.T) *app {
 	}, idRepo)
 	objects := uploadstest.NewObjects()
 	files := uploads.New(objects, uploads.NewMemoryTickets(), ratelimit.NewMemory())
-	fleetMod := fleet.NewWithRepository(fleettest.NewRepository(), files)
+	fleetRepo := fleettest.NewRepository()
+	fleetMod := fleet.NewWithRepository(fleetRepo, files)
 
 	// The real Payments service on an in-memory ledger, reached over HTTP with the generated
 	// client, so every call crosses the proto contract and the service credential.
 	pay := paymentstest.Start(t, cipher)
 	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token))
-	profMod := profile.NewWithRepository(profiletest.NewRepository(), profile.Deps{Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
+	profRepo := profiletest.NewRepository()
+	profMod := profile.NewWithRepository(profRepo, profile.Deps{Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	idMod.UseMe(profMod.Me)
+	tripsRepo := tripstest.NewRepository()
+	tripsMod := trips.NewWithRepository(trips.DefaultConfig(), tripsRepo, trips.Deps{
+		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),
+	})
 
-	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete()}, idMod, profMod, fleetMod, walletMod)
-	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay}
+	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(), approvedDriver: profMod.RequireApprovedDriver()},
+		idMod, profMod, fleetMod, walletMod, tripsMod)
+	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo}
 }
 
 // call sends a request and checks the response against the contract.

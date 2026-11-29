@@ -1,6 +1,7 @@
 # BOOK: Find a ride and book a seat
 
-- **Status:** Ready
+- **Status:** Built in part: search, ride details, seat map, booking, my bookings, cancel and pay.
+  Rating (BOOK-18) and SOS come with the reviews and safety step; `conversation_id` is null until chat.
 - **Area:** customer
 - **Prototype screens:** Rides → Find a Ride (search, results), Ride Details, Select Your Seat, Ride Tracking, Payment
 - **Modules:** trips, reviews, chat; payments (for paying)

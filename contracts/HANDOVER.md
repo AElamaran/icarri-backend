@@ -99,6 +99,15 @@ id, driver id or role.
 Locally the upload URL points at MinIO on `localhost:9000`. From an Android emulator, ask the backend
 developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the computer's LAN address.
 
+### Bookings and trips
+
+- Drive the buttons from `allowed_actions` on bookings, trips and passengers; the server checks
+  every step again. A booking is `CONFIRMED` at once and paid at the end (`POST .../pay`).
+- `conversation_id` is null until chat is served, and `my_rating` until ratings are.
+- Phone numbers appear only while a booking is active; never cache them.
+- Driver endpoints for trips need an approved driver: until then they answer 403
+  `driver_not_approved`, so show onboarding instead.
+
 ### Wallet top-ups and payouts
 
 1. `POST /v1/me/wallet/top-ups` with an `Idempotency-Key` returns `checkout_url` and status `PENDING`.

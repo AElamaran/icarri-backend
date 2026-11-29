@@ -35,6 +35,17 @@ type User struct {
 	PhoneEnc []byte
 }
 
+// PhoneEnc returns a user's encrypted phone number.
+func (m *Repository) PhoneEnc(_ context.Context, id uuid.UUID) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.Users[id]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	return u.PhoneEnc, nil
+}
+
 // Session is a stored session; Revoked holds the revoke reason.
 type Session struct {
 	repository.Session

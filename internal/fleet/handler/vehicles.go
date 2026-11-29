@@ -26,11 +26,26 @@ func New(svc *service.Service) *Handler { return &Handler{svc: svc} }
 // Register adds the routes. They need the DRIVER role but not approval, so drivers can register
 // vehicles while onboarding (ONB).
 func (h *Handler) Register(g httpx.Groups) {
+	g.Ref.GET("/vehicle-types", h.vehicleTypes)
 	g.Driver.GET("/vehicles", h.list)
 	g.Driver.POST("/vehicles", h.create)
 	g.Driver.GET("/vehicles/:vehicleId", h.get)
 	g.Driver.POST("/vehicles/:vehicleId/documents", h.addDocument)
 	g.Driver.POST("/vehicles/:vehicleId/submit", h.submit)
+}
+
+func (h *Handler) vehicleTypes(c echo.Context) error {
+	types, err := h.svc.VehicleTypes(c.Request().Context())
+	if err != nil {
+		return err
+	}
+	items := make([]api.VehicleType, len(types))
+	for i, t := range types {
+		si, ta := t.NameSi, t.NameTa
+		items[i] = api.VehicleType{Code: api.VehicleTypeCode(t.Code), Name: t.Name, NameSi: &si, NameTa: &ta,
+			DefaultCapacity: t.DefaultCapacity, MaxCapacity: t.MaxCapacity, SeatSelection: t.SeatSelection}
+	}
+	return c.JSON(http.StatusOK, map[string]any{"items": items})
 }
 
 func caller(c echo.Context) (uuid.UUID, error) {

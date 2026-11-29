@@ -47,7 +47,7 @@ func (r *Repository) CreateProfile(_ context.Context, id uuid.UUID, n repository
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.Profiles[id] = n
-	r.Customers[id] = repository.Customer{}
+	r.Customers[id] = repository.Customer{CashPaymentAllowed: true}
 	return nil
 }
 
@@ -83,6 +83,15 @@ func (r *Repository) Driver(_ context.Context, id uuid.UUID) (repository.Driver,
 		return repository.Driver{}, repository.ErrNotFound
 	}
 	return d, nil
+}
+
+// ApproveDriver approves a driver profile, as staff review would (tests).
+func (r *Repository) ApproveDriver(id uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	d := r.Drivers[id]
+	d.Status = "APPROVED"
+	r.Drivers[id] = d
 }
 
 func (r *Repository) CreateDriver(_ context.Context, id uuid.UUID, kind string, business *string) error {

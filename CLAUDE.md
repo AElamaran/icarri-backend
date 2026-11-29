@@ -99,5 +99,9 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: Payments service (`cmd/payments`, `internal/payments`) with its proto contract
   (`contracts/proto`, code in `internal/platform/rpc`), and the Core API `wallet` module that calls
   it: wallet, top-ups (fake card provider), ride payments, earnings, payout account and requests.
-- Next: trips and bookings (pay uses `PayBookingFromWallet` / `RecordCashPayment`), ride requests,
-  admin API (payout approval, reviews), background jobs.
+- Done: trips (`internal/trips`): places, Find a Ride, seat maps, bookings (cancel, pay by wallet or
+  cash), posting trips and running them (boarding, passengers, depart, complete, cancel, cash
+  received). Fleet gives `TripVehicle`, profile gives `Card` and `RequireApprovedDriver`, identity
+  gives `Phone`.
+- Next: going online (dispatch shift), ride requests and offers, ratings and SOS, Home and Activity,
+  admin API (approvals, payouts), background jobs.

@@ -35,6 +35,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/uploads"
 	"github.com/icarri/icarri-backend/internal/profile"
+	"github.com/icarri/icarri-backend/internal/trips"
 	"github.com/icarri/icarri-backend/internal/wallet"
 )
 
@@ -113,17 +114,19 @@ func run() error {
 	fleetMod := fleet.New(pool, files)
 	profileMod := profile.New(pool, profile.Deps{Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	identityMod.UseMe(profileMod.Me)
+	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient})
 
 	e := newServer(deps{
-		log:          log,
-		pool:         pool,
-		redis:        rdb,
-		tokens:       tokens,
-		contract:     contract,
-		objects:      objects,
-		idem:         idempotency.NewPGStore(pool),
-		profileGuard: profileMod.RequireComplete(),
-	}, identityMod, profileMod, fleetMod, walletMod)
+		log:            log,
+		pool:           pool,
+		redis:          rdb,
+		tokens:         tokens,
+		contract:       contract,
+		objects:        objects,
+		idem:           idempotency.NewPGStore(pool),
+		profileGuard:   profileMod.RequireComplete(),
+		approvedDriver: profileMod.RequireApprovedDriver(),
+	}, identityMod, profileMod, fleetMod, walletMod, tripsMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

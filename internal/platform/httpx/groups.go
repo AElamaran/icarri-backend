@@ -13,6 +13,8 @@ type Groups struct {
 	AdminAuth *echo.Group // /v1/admin/auth: public (logout adds Staff)
 	Admin     *echo.Group // /v1/admin: staff token
 
+	ApprovedDriver echo.MiddlewareFunc // on driver routes that need an approved driver profile
+
 	User       echo.MiddlewareFunc // user token, for single routes in public groups (logout)
 	Staff      echo.MiddlewareFunc // staff token
 	Idempotent echo.MiddlewareFunc // for operations marked x-idempotency: required
