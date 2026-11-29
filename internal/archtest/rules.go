@@ -63,6 +63,7 @@ var Modules = map[string]Kind{
 	"reviews":  KindCoreModule,
 	"chat":     KindCoreModule,
 	"activity": KindCoreModule,
+	"wallet":   KindCoreModule, // the money screens; calls the payments service
 
 	"payments":      KindService,
 	"notifications": KindService,
@@ -74,7 +75,7 @@ var Modules = map[string]Kind{
 // Binaries lists, for each planned directory under cmd, the modules it
 // may wire in. A binary may always import platform.
 var Binaries = map[string][]string{
-	"core-api":      {"identity", "profile", "fleet", "trips", "dispatch", "tracking", "reviews", "chat", "activity"},
+	"core-api":      {"identity", "profile", "fleet", "trips", "dispatch", "tracking", "reviews", "chat", "activity", "wallet"},
 	"payments":      {"payments"},
 	"notifications": {"notifications"},
 	"realtime":      {"realtime"},

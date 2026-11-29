@@ -99,6 +99,21 @@ id, driver id or role.
 Locally the upload URL points at MinIO on `localhost:9000`. From an Android emulator, ask the backend
 developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the computer's LAN address.
 
+### Wallet top-ups and payouts
+
+1. `POST /v1/me/wallet/top-ups` with an `Idempotency-Key` returns `checkout_url` and status `PENDING`.
+2. Open `checkout_url` in a browser view. Locally it is a test page with "Pay" and "Fail" (no real
+   money); later it is PayHere, with no change for you.
+3. When the view closes, poll `GET /v1/me/wallet/top-ups/{id}` until `SUCCEEDED` or `FAILED` (or
+   `EXPIRED` after 10 minutes), then refresh `GET /v1/me/wallet`.
+4. Drivers: `GET /v1/driver/earnings?week=2026-W36` (default this week), `PUT /v1/driver/payout-account`,
+   and `POST /v1/driver/payouts` with an `Idempotency-Key`. Refusals come as `payout_below_minimum`
+   (422), `payout_account_unverified` or `payout_above_available` (409) with a message to show.
+
+Amounts are integer cents: `{ "amount_cents": 85000, "currency": "LKR" }` is Rs. 850.00. From an
+Android emulator, the backend developer sets `PAYMENTS_PUBLIC_URL=http://10.0.2.2:8090` so the
+checkout link opens.
+
 ## 7. Headers
 
 | Header | When |

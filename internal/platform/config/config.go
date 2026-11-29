@@ -47,7 +47,18 @@ type Config struct {
 	Auth        Auth
 	Crypto      Crypto
 	ObjectStore ObjectStore
+	Payments    PaymentsClient
 }
+
+// PaymentsClient is how the Core API reaches the Payments service.
+type PaymentsClient struct {
+	URL   string // such as http://localhost:8090
+	Token string // the service credential (INTERNAL_SERVICE_TOKEN)
+}
+
+// DevServiceToken is the public development service credential in .env.example. It is refused
+// in staging and production.
+const DevServiceToken = "icarri-local-service-token"
 
 // ObjectStore locates the private bucket for documents and photos (MinIO locally, R2 in the cloud).
 type ObjectStore struct {
@@ -138,11 +149,8 @@ func Load(getenv func(string) string) (Config, error) {
 		c.Auth.SigningKey = ed25519.NewKeyFromSeed(seed)
 	}
 
-	c.Crypto = Crypto{
-		FieldKeys:      r.keyRing("CRYPTO_FIELD_KEYS"),
-		ActiveFieldKey: r.required("CRYPTO_FIELD_ACTIVE_KEY"),
-		BlindIndexKey:  r.base64Key("CRYPTO_BLIND_INDEX_KEY"),
-	}
+	c.Crypto = r.crypto()
+	c.Payments = PaymentsClient{URL: r.str("PAYMENTS_URL", "http://localhost:8090"), Token: r.serviceToken(c.Env)}
 
 	// Local MinIO has fixed, public development credentials (compose.yaml), like the local database.
 	localStore := func(name, def string) string {
@@ -170,22 +178,7 @@ func Load(getenv func(string) string) (Config, error) {
 		"AUTH_OTP_MODE=bypass is not allowed in production (ADR 0005)")
 	r.check(c.Auth.OTPMode != OTPSMS, "AUTH_OTP_MODE=sms is not implemented yet; use bypass outside production")
 	r.check(bypassCode.MatchString(c.Auth.OTPBypassCode), "AUTH_OTP_BYPASS_CODE must be 4 to 6 digits")
-	if c.Crypto.ActiveFieldKey != "" {
-		_, ok := c.Crypto.FieldKeys[c.Crypto.ActiveFieldKey]
-		r.check(ok, "CRYPTO_FIELD_ACTIVE_KEY must name a key in CRYPTO_FIELD_KEYS")
-	}
-	if c.IsProductionLike() {
-		keys := [][]byte{seed, c.Crypto.BlindIndexKey}
-		for _, k := range c.Crypto.FieldKeys {
-			keys = append(keys, k)
-		}
-		for _, k := range keys {
-			if k != nil && devKeyFingerprints[fingerprint(k)] {
-				r.errs = append(r.errs, "a public development key from .env.example is set; use real secrets in "+c.Env)
-				break
-			}
-		}
-	}
+	r.refuseDevKeys(c.Env, c.Crypto, seed)
 
 	if len(r.errs) > 0 {
 		return Config{}, errors.New("config: " + strings.Join(r.errs, "; "))
@@ -222,6 +215,49 @@ func LoadDotEnv(path string) error {
 		}
 	}
 	return s.Err()
+}
+
+// crypto reads the personal data keys.
+func (r *reader) crypto() Crypto {
+	c := Crypto{
+		FieldKeys:      r.keyRing("CRYPTO_FIELD_KEYS"),
+		ActiveFieldKey: r.required("CRYPTO_FIELD_ACTIVE_KEY"),
+		BlindIndexKey:  r.base64Key("CRYPTO_BLIND_INDEX_KEY"),
+	}
+	if c.ActiveFieldKey != "" {
+		_, ok := c.FieldKeys[c.ActiveFieldKey]
+		r.check(ok, "CRYPTO_FIELD_ACTIVE_KEY must name a key in CRYPTO_FIELD_KEYS")
+	}
+	return c
+}
+
+// refuseDevKeys fails staging and production that use a public development key.
+func (r *reader) refuseDevKeys(env string, c Crypto, more ...[]byte) {
+	if env != EnvStaging && env != EnvProduction {
+		return
+	}
+	keys := append([][]byte{c.BlindIndexKey}, more...)
+	for _, k := range c.FieldKeys {
+		keys = append(keys, k)
+	}
+	for _, k := range keys {
+		if k != nil && devKeyFingerprints[fingerprint(k)] {
+			r.errs = append(r.errs, "a public development key from .env.example is set; use real secrets in "+env)
+			return
+		}
+	}
+}
+
+// serviceToken reads the credential the Core API and the services share. Locally it defaults to
+// the public development token; staging and production must set their own.
+func (r *reader) serviceToken(env string) string {
+	if env == EnvStaging || env == EnvProduction {
+		t := r.required("INTERNAL_SERVICE_TOKEN")
+		r.check(t != DevServiceToken, "INTERNAL_SERVICE_TOKEN is the public development token; use a real secret in "+env)
+		r.check(t == "" || len(t) >= 32, "INTERNAL_SERVICE_TOKEN must be at least 32 characters")
+		return t
+	}
+	return r.str("INTERNAL_SERVICE_TOKEN", DevServiceToken)
 }
 
 type reader struct {

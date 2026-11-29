@@ -68,7 +68,8 @@ The apps live in two other repositories: **icarri-web** (user web app + admin po
 ```bash
 go vet ./... && go test ./...      # unit + architecture tests
 gofmt -l .                         # must print nothing
-docker compose up -d               # local PostgreSQL + PostGIS and Redis
+docker compose up -d               # local PostgreSQL + PostGIS, Redis and MinIO
+go run ./cmd/core-api & go run ./cmd/payments   # the two programs (see README)
 python docs/database/tools/build_erd.py   # after any schema change
 ```
 
@@ -95,4 +96,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: local database tool (`cmd/devdb reset`), and driver onboarding: direct-to-bucket uploads
   (`platform/uploads`, `platform/objectstore`, MinIO in compose), driver documents (profile) and
   vehicles with seat layouts and documents (fleet).
-- Next: Payments service (wallet, holds, earnings), then trips and bookings, admin.
+- Done: Payments service (`cmd/payments`, `internal/payments`) with its proto contract
+  (`contracts/proto`, code in `internal/platform/rpc`), and the Core API `wallet` module that calls
+  it: wallet, top-ups (fake card provider), ride payments, earnings, payout account and requests.
+- Next: trips and bookings (pay uses `PayBookingFromWallet` / `RecordCashPayment`), ride requests,
+  admin API (payout approval, reviews), background jobs.

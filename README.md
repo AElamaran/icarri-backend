@@ -21,7 +21,9 @@ built from, and the design documents.
 | Feature specs for Phase 1 | Done ([docs/specs/](docs/specs/README.md)) |
 | API contract for the apps (126 operations) and mock server | Done ([contracts/HANDOVER.md](contracts/HANDOVER.md)) |
 | Core API foundation (server, guards, errors, validation, idempotency, tokens, encryption) | Done ([cmd/core-api](cmd/core-api), [internal/platform](internal/platform)) |
-| Core API modules, Payments service | Next: sign-in, then profile, payments, trips |
+| Core API: sign-in, profile, driver onboarding and vehicles, wallet and earnings | Done ([internal/](internal)) |
+| Payments service (wallet, top-ups with a fake card provider, ride payments, earnings, payouts) | Done ([cmd/payments](cmd/payments), [internal/payments](internal/payments)) |
+| Trips and bookings, ride requests, admin portal API, background jobs | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout
@@ -56,11 +58,17 @@ Then build the local databases and run the Core API:
 cp .env.example .env               # local settings with public development keys
 go run ./cmd/devdb reset           # create, migrate and seed both databases (local only)
 go run ./cmd/core-api              # http://localhost:8080/healthz and /readyz
+go run ./cmd/payments              # in a second terminal: http://localhost:8090/healthz
 ```
+
+The Core API calls Payments for every money endpoint; without it those endpoints answer 503 and the
+rest works. Top-ups open a test checkout page (no real money) with "Pay" and "Fail".
 
 Sign in as Ishan (+94771234567, customer) or Nimal (+94771230002, driver) with code 1234.
 
-After changing the contract: `go generate ./...` bundles it and regenerates the Go types.
+After changing a contract: `go generate ./...` bundles the OpenAPI contract, regenerates the Go
+types, and lints and regenerates the service contracts in `contracts/proto` (buf, pinned in
+`tools/go.mod`; the first run builds it).
 
 ## Read next
 

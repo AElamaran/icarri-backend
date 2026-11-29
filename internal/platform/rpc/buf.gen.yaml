@@ -1,0 +1,10 @@
+# Generates the Go code for contracts/proto into this directory. Run `go generate ./internal/platform/rpc`.
+# The plugins are pinned in tools/go.mod, so everyone generates identical code.
+version: v2
+plugins:
+  - local: [go, tool, -modfile=../../../tools/go.mod, protoc-gen-go]
+    out: .
+    opt: module=github.com/icarri/icarri-backend/internal/platform/rpc
+  - local: [go, tool, -modfile=../../../tools/go.mod, protoc-gen-connect-go]
+    out: .
+    opt: module=github.com/icarri/icarri-backend/internal/platform/rpc

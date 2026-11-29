@@ -92,3 +92,36 @@ func TestObjectStoreNeedsRealSettingsOutsideLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceTokenOutsideLocal(t *testing.T) {
+	env := localEnv()
+	if c, err := Load(getter(env)); err != nil || c.Payments.Token != DevServiceToken || c.Payments.URL != "http://localhost:8090" {
+		t.Fatalf("local defaults: %+v %v", c.Payments, err)
+	}
+	env["APP_ENV"] = "staging"
+	env["INTERNAL_SERVICE_TOKEN"] = DevServiceToken
+	if _, err := Load(getter(env)); err == nil || !strings.Contains(err.Error(), "public development token") {
+		t.Fatalf("staging with the dev token: %v", err)
+	}
+}
+
+func TestLoadPayments(t *testing.T) {
+	env := localEnv()
+	env["PAYMENTS_DATABASE_URL"] = "postgres://postgres:postgres@localhost:5432/msr_payments?sslmode=disable"
+	c, err := LoadPayments(getter(env))
+	if err != nil || c.HTTPAddr != ":8090" || c.CardProvider != "fake" || c.ServiceToken != DevServiceToken || c.Crypto.BlindIndexKey == nil {
+		t.Fatalf("local: %+v %v", c, err)
+	}
+	env["APP_ENV"] = "production"
+	env["AUTH_OTP_MODE"] = "sms"
+	_, err = LoadPayments(getter(env))
+	for _, want := range []string{"CARD_PROVIDER=fake is not allowed in production", "INTERNAL_SERVICE_TOKEN", "public development key"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("production: want %q in %v", want, err)
+		}
+	}
+	delete(env, "PAYMENTS_DATABASE_URL")
+	if _, err := LoadPayments(getter(env)); err == nil || !strings.Contains(err.Error(), "PAYMENTS_DATABASE_URL is required") {
+		t.Errorf("missing database: %v", err)
+	}
+}

@@ -1,0 +1,10 @@
+# The service-to-service contracts. Lint and breaking-change rules for every package here.
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - WIRE_JSON

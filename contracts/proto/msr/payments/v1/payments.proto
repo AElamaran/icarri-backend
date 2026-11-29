@@ -1,0 +1,382 @@
+syntax = "proto3";
+
+// Package msr.payments.v1 is the Payments & Wallet service. Only the Core API calls it, over
+// private ingress with a service credential; apps never do. Money is integer cents with a
+// currency code. Every call that changes state carries an idempotency_key: a retry with the same
+// key returns the first result and never moves money twice.
+//
+// Errors carry an Error detail whose code is the API problem code the Core API returns, such as
+// insufficient_funds or payout_above_available.
+package msr.payments.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1;paymentsv1";
+
+// PaymentsService holds wallets, the double-entry ledger, driver earnings and payouts.
+service PaymentsService {
+  // GetWallet returns a user's balance and top-up limits. A user without a wallet has zero.
+  rpc GetWallet(GetWalletRequest) returns (GetWalletResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListWalletTransactions pages through a wallet's history, newest first.
+  rpc ListWalletTransactions(ListWalletTransactionsRequest) returns (ListWalletTransactionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateTopUp starts a card top-up and returns the provider's checkout URL. The wallet is
+  // credited only when the provider confirms.
+  rpc CreateTopUp(CreateTopUpRequest) returns (CreateTopUpResponse);
+  // GetTopUp returns one of the user's top-ups.
+  rpc GetTopUp(GetTopUpRequest) returns (GetTopUpResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // PayBookingFromWallet charges a completed ride to the customer's wallet and records the
+  // driver's earning after commission, in one transaction. Fails with insufficient_funds.
+  rpc PayBookingFromWallet(PayBookingFromWalletRequest) returns (PayBookingFromWalletResponse);
+  // RecordCashPayment records a ride paid in cash or by bank transfer to the driver: the
+  // earning, and the commission the driver now owes.
+  rpc RecordCashPayment(RecordCashPaymentRequest) returns (RecordCashPaymentResponse);
+
+  // GetEarnings returns a driver's earnings for an ISO week (Monday to Sunday, Asia/Colombo).
+  rpc GetEarnings(GetEarningsRequest) returns (GetEarningsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetPayoutAccount returns the driver's current payout bank account (not_found if none).
+  rpc GetPayoutAccount(GetPayoutAccountRequest) returns (GetPayoutAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SetPayoutAccount sets or changes the payout bank account. A change starts a 48-hour
+  // cool-down, and finance verifies the account before payouts.
+  rpc SetPayoutAccount(SetPayoutAccountRequest) returns (SetPayoutAccountResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // ListPayouts pages through a driver's payouts, newest first.
+  rpc ListPayouts(ListPayoutsRequest) returns (ListPayoutsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RequestPayout asks for an early payout of available earnings to a verified account.
+  rpc RequestPayout(RequestPayoutRequest) returns (RequestPayoutResponse);
+}
+
+// Money is an amount in the currency's minor unit: Rs. 850.00 is 85000 LKR.
+message Money {
+  int64 amount_cents = 1;
+  string currency = 2;
+}
+
+// Error is attached to every error the service returns.
+message Error {
+  // The API problem code, such as insufficient_funds or validation_failed.
+  string code = 1;
+  // For validation_failed: the fields to fix.
+  repeated FieldViolation fields = 2;
+}
+
+// FieldViolation is one invalid field.
+message FieldViolation {
+  string field = 1;
+  string code = 2;
+  string message = 3;
+}
+
+// ---------------------------------------------------------------- wallet
+
+enum WalletStatus {
+  WALLET_STATUS_UNSPECIFIED = 0;
+  WALLET_STATUS_ACTIVE = 1;
+  WALLET_STATUS_FROZEN = 2;
+}
+
+message GetWalletRequest {
+  string user_id = 1;
+}
+
+message GetWalletResponse {
+  Money balance = 1;
+  WalletStatus status = 2;
+  Money min_top_up = 3;
+  Money max_top_up = 4;
+  Money max_balance = 5;
+}
+
+enum TransactionType {
+  TRANSACTION_TYPE_UNSPECIFIED = 0;
+  TRANSACTION_TYPE_TOP_UP = 1;
+  TRANSACTION_TYPE_RIDE_PAYMENT = 2;
+  TRANSACTION_TYPE_REFUND = 3;
+  TRANSACTION_TYPE_REWARD = 4;
+  TRANSACTION_TYPE_ADJUSTMENT = 5;
+}
+
+// Direction is money into (CREDIT) or out of (DEBIT) the wallet.
+enum Direction {
+  DIRECTION_UNSPECIFIED = 0;
+  DIRECTION_CREDIT = 1;
+  DIRECTION_DEBIT = 2;
+}
+
+enum ReferenceType {
+  REFERENCE_TYPE_UNSPECIFIED = 0;
+  REFERENCE_TYPE_BOOKING = 1;
+  REFERENCE_TYPE_TOP_UP = 2;
+  REFERENCE_TYPE_PAYOUT = 3;
+}
+
+// Reference is what a wallet transaction was for.
+message Reference {
+  ReferenceType type = 1;
+  string id = 2;
+}
+
+message WalletTransaction {
+  string id = 1;
+  TransactionType type = 2;
+  Direction direction = 3;
+  Money amount = 4;
+  Money balance_after = 5;
+  // Unset when the transaction isn't linked to a booking, top-up or payout.
+  Reference reference = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+message ListWalletTransactionsRequest {
+  string user_id = 1;
+  // 1 to 100; 0 means 20.
+  int32 limit = 2;
+  // next_cursor from the previous page; empty for the first page.
+  string cursor = 3;
+}
+
+message ListWalletTransactionsResponse {
+  repeated WalletTransaction items = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+enum TopUpStatus {
+  TOP_UP_STATUS_UNSPECIFIED = 0;
+  TOP_UP_STATUS_PENDING = 1;
+  TOP_UP_STATUS_SUCCEEDED = 2;
+  TOP_UP_STATUS_FAILED = 3;
+  TOP_UP_STATUS_EXPIRED = 4;
+}
+
+message TopUp {
+  string id = 1;
+  TopUpStatus status = 2;
+  Money amount = 3;
+  // Set while PENDING: open it in a browser view to pay.
+  optional string checkout_url = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  optional string failure_reason = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message CreateTopUpRequest {
+  string user_id = 1;
+  Money amount = 2;
+  string idempotency_key = 3;
+}
+
+message CreateTopUpResponse {
+  TopUp top_up = 1;
+}
+
+message GetTopUpRequest {
+  string user_id = 1;
+  string top_up_id = 2;
+}
+
+message GetTopUpResponse {
+  TopUp top_up = 1;
+}
+
+// ---------------------------------------------------------------- paying for rides
+
+enum ServiceType {
+  SERVICE_TYPE_UNSPECIFIED = 0;
+  SERVICE_TYPE_SEAT_BOOKING = 1;
+  SERVICE_TYPE_ON_DEMAND_RIDE = 2;
+  SERVICE_TYPE_PARCEL = 3;
+}
+
+enum CollectionMethod {
+  COLLECTION_METHOD_UNSPECIFIED = 0;
+  // Collected by the platform (wallet, later card); the driver is paid out.
+  COLLECTION_METHOD_ONLINE = 1;
+  // Collected by the driver (cash or bank transfer); the driver owes the commission.
+  COLLECTION_METHOD_CASH = 2;
+}
+
+enum CashMethod {
+  CASH_METHOD_UNSPECIFIED = 0;
+  CASH_METHOD_CASH = 1;
+  CASH_METHOD_BANK_TRANSFER = 2;
+}
+
+// Ride describes the completed ride being paid for.
+message Ride {
+  string booking_id = 1;
+  string customer_user_id = 2;
+  string driver_user_id = 3;
+  Money fare = 4;
+  ServiceType service_type = 5;
+  // Commission can differ by vehicle type.
+  string vehicle_type_code = 6;
+  // Shown in the driver's earnings, such as "Colombo → Kandy".
+  string route_label = 7;
+  // When the ride was completed or the money received: decides the earnings week.
+  google.protobuf.Timestamp earned_at = 8;
+}
+
+message EarningItem {
+  string id = 1;
+  string booking_id = 2;
+  ServiceType service_type = 3;
+  CollectionMethod collection_method = 4;
+  string route_label = 5;
+  Money gross = 6;
+  Money commission = 7;
+  Money net = 8;
+  int32 commission_rate_bps = 9;
+  google.protobuf.Timestamp earned_at = 10;
+}
+
+message PayBookingFromWalletRequest {
+  Ride ride = 1;
+  string idempotency_key = 2;
+}
+
+message PayBookingFromWalletResponse {
+  string payment_id = 1;
+  Money wallet_balance = 2;
+  EarningItem earning = 3;
+}
+
+message RecordCashPaymentRequest {
+  Ride ride = 1;
+  CashMethod method = 2;
+  string idempotency_key = 3;
+}
+
+message RecordCashPaymentResponse {
+  string payment_id = 1;
+  EarningItem earning = 2;
+}
+
+// ---------------------------------------------------------------- earnings and payouts
+
+message GetEarningsRequest {
+  string driver_user_id = 1;
+  // ISO week such as 2026-W36; empty means this week.
+  string week = 2;
+}
+
+message GetEarningsResponse {
+  string week = 1;
+  // Monday and Sunday of the week, YYYY-MM-DD.
+  string start_date = 2;
+  string end_date = 3;
+  Money gross = 4;
+  // The commission rate in effect for seat bookings at the end of the week.
+  int32 commission_rate_bps = 5;
+  Money commission = 6;
+  Money net = 7;
+  int32 ride_count = 8;
+  int32 parcel_count = 9;
+  // Commission on cash rides the driver owes now; taken from the next payout.
+  Money cash_commission_owed = 10;
+  // Earnings minus cash commission owed and payouts in progress, never below zero.
+  Money available_for_payout = 11;
+  // The next Monday, YYYY-MM-DD.
+  string next_payout_date = 12;
+  repeated EarningItem items = 13;
+}
+
+enum PayoutAccountStatus {
+  PAYOUT_ACCOUNT_STATUS_UNSPECIFIED = 0;
+  PAYOUT_ACCOUNT_STATUS_PENDING_VERIFICATION = 1;
+  PAYOUT_ACCOUNT_STATUS_VERIFIED = 2;
+  PAYOUT_ACCOUNT_STATUS_DISABLED = 3;
+}
+
+message PayoutAccount {
+  string id = 1;
+  string bank_code = 2;
+  string branch_code = 3;
+  string account_holder_name = 4;
+  // The last four digits, such as ••••7890. The full number never leaves the service.
+  string account_number_hint = 5;
+  PayoutAccountStatus status = 6;
+  google.protobuf.Timestamp payouts_allowed_after = 7;
+}
+
+message GetPayoutAccountRequest {
+  string driver_user_id = 1;
+}
+
+message GetPayoutAccountResponse {
+  PayoutAccount account = 1;
+}
+
+message SetPayoutAccountRequest {
+  string driver_user_id = 1;
+  string bank_code = 2;
+  string branch_code = 3;
+  string account_holder_name = 4;
+  string account_number = 5;
+}
+
+message SetPayoutAccountResponse {
+  PayoutAccount account = 1;
+}
+
+enum PayoutKind {
+  PAYOUT_KIND_UNSPECIFIED = 0;
+  PAYOUT_KIND_WEEKLY = 1;
+  PAYOUT_KIND_EARLY = 2;
+}
+
+enum PayoutStatus {
+  PAYOUT_STATUS_UNSPECIFIED = 0;
+  PAYOUT_STATUS_REQUESTED = 1;
+  PAYOUT_STATUS_PENDING_APPROVAL = 2;
+  PAYOUT_STATUS_APPROVED = 3;
+  PAYOUT_STATUS_SENT = 4;
+  PAYOUT_STATUS_PAID = 5;
+  PAYOUT_STATUS_FAILED = 6;
+  PAYOUT_STATUS_CANCELLED = 7;
+}
+
+message Payout {
+  string id = 1;
+  string payout_ref = 2;
+  PayoutKind kind = 3;
+  Money amount = 4;
+  PayoutStatus status = 5;
+  google.protobuf.Timestamp requested_at = 6;
+  google.protobuf.Timestamp paid_at = 7;
+  optional string failure_reason = 8;
+}
+
+message ListPayoutsRequest {
+  string driver_user_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListPayoutsResponse {
+  repeated Payout items = 1;
+  string next_cursor = 2;
+}
+
+message RequestPayoutRequest {
+  string driver_user_id = 1;
+  Money amount = 2;
+  string idempotency_key = 3;
+}
+
+message RequestPayoutResponse {
+  Payout payout = 1;
+}

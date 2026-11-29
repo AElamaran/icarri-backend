@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 
@@ -34,6 +35,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/uploads"
 	"github.com/icarri/icarri-backend/internal/profile"
+	"github.com/icarri/icarri-backend/internal/wallet"
 )
 
 func main() {
@@ -103,6 +105,11 @@ func run() error {
 	}
 	files := uploads.New(objects, uploads.NewRedisTickets(rdb), ratelimit.NewRedis(rdb))
 
+	// Money lives in the Payments service; the Core API asks it over connect-go (ADR 0002). It is
+	// not a readiness check: if Payments is down, only the money endpoints answer 503.
+	paymentsClient := wallet.NewPaymentsClient(&http.Client{Timeout: 10 * time.Second}, cfg.Payments.URL, cfg.Payments.Token)
+	walletMod := wallet.New(paymentsClient)
+
 	fleetMod := fleet.New(pool, files)
 	profileMod := profile.New(pool, profile.Deps{Accounts: identityMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	identityMod.UseMe(profileMod.Me)
@@ -116,7 +123,7 @@ func run() error {
 		objects:      objects,
 		idem:         idempotency.NewPGStore(pool),
 		profileGuard: profileMod.RequireComplete(),
-	}, identityMod, profileMod, fleetMod)
+	}, identityMod, profileMod, fleetMod, walletMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

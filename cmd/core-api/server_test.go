@@ -22,6 +22,7 @@ import (
 	fleettest "github.com/icarri/icarri-backend/internal/fleet/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/identity"
 	"github.com/icarri/icarri-backend/internal/identity/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/payments/paymentstest"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
@@ -32,6 +33,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/uploads/uploadstest"
 	"github.com/icarri/icarri-backend/internal/profile"
 	profiletest "github.com/icarri/icarri-backend/internal/profile/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/wallet"
 )
 
 // app is the Core API with every module on in-memory repositories.
@@ -41,6 +43,7 @@ type app struct {
 	contract *httpx.Contract
 	idRepo   *servicetest.Repository
 	objects  *uploadstest.Objects // the bucket; tests PUT files to signed URLs here
+	payments *paymentstest.Server // the Payments service, reached over HTTP
 }
 
 func newApp(t *testing.T) *app {
@@ -64,15 +67,26 @@ func newApp(t *testing.T) *app {
 	objects := uploadstest.NewObjects()
 	files := uploads.New(objects, uploads.NewMemoryTickets(), ratelimit.NewMemory())
 	fleetMod := fleet.NewWithRepository(fleettest.NewRepository(), files)
+
+	// The real Payments service on an in-memory ledger, reached over HTTP with the generated
+	// client, so every call crosses the proto contract and the service credential.
+	pay := paymentstest.Start(t, cipher)
+	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token))
 	profMod := profile.NewWithRepository(profiletest.NewRepository(), profile.Deps{Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files})
 	idMod.UseMe(profMod.Me)
 
-	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete()}, idMod, profMod, fleetMod)
-	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects}
+	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete()}, idMod, profMod, fleetMod, walletMod)
+	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay}
 }
 
 // call sends a request and checks the response against the contract.
 func (a *app) call(t *testing.T, method, path, token string, body any) (int, map[string]any) {
+	t.Helper()
+	return a.callWith(t, method, path, token, body, nil)
+}
+
+// callWith is call with extra request headers, such as Idempotency-Key.
+func (a *app) callWith(t *testing.T, method, path, token string, body any, headers map[string]string) (int, map[string]any) {
 	t.Helper()
 	var raw []byte
 	if body != nil {
@@ -84,6 +98,9 @@ func (a *app) call(t *testing.T, method, path, token string, body any) (int, map
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
 	a.e.ServeHTTP(rec, req)

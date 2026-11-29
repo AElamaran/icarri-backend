@@ -1,6 +1,8 @@
 # PAY: Wallet, paying for rides, driver earnings and payouts
 
-- **Status:** Ready
+- **Status:** Built in part. Wallet, top-ups (fake card provider), earnings, payout account and early
+  payout requests are served; paying for a booking comes with trips (the Payments calls exist and are
+  tested); finance approval (PAY-09) and the weekly payout job come with the admin API and jobs.
 - **Area:** shared (wallet), customer (paying), driver (earnings)
 - **Prototype screens:** Profile → Wallet & Payments; Payment; Driver Earnings
 - **Modules:** payments (Payments service, own database), called by the Core API
