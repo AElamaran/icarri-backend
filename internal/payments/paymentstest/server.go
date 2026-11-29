@@ -15,6 +15,7 @@ import (
 
 	"github.com/icarri/icarri-backend/internal/payments"
 	"github.com/icarri/icarri-backend/internal/payments/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 )
 
 // Token is the service credential the test server accepts.
@@ -22,20 +23,21 @@ const Token = "test-service-token"
 
 // Server is a running Payments service.
 type Server struct {
-	URL  string
-	Repo *servicetest.Repository // the ledger, for arranging state finance or staff would set
-	srv  *httptest.Server
-	last url.Values // the last notification sent
+	URL   string
+	Repo  *servicetest.Repository // the ledger, for arranging state finance or staff would set
+	Audit *audit.Memory           // staff actions the service recorded
+	srv   *httptest.Server
+	last  url.Values // the last notification sent
 }
 
 // Start runs the service until the test ends.
 func Start(t testing.TB, cipher payments.Cipher) *Server {
 	t.Helper()
 	repo := servicetest.NewRepository()
-	s := &Server{Repo: repo}
+	s := &Server{Repo: repo, Audit: &audit.Memory{}}
 	mod := payments.NewWithRepository(repo, payments.Deps{
 		Config: payments.DefaultConfig(), Cipher: cipher, ServiceToken: Token,
-		PublicURL: "http://payments.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		PublicURL: "http://payments.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Audit: s.Audit,
 	})
 	s.srv = httptest.NewServer(mod.Handler())
 	t.Cleanup(s.srv.Close)

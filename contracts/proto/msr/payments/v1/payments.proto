@@ -57,6 +57,44 @@ service PaymentsService {
   }
   // RequestPayout asks for an early payout of available earnings to a verified account.
   rpc RequestPayout(RequestPayoutRequest) returns (RequestPayoutResponse);
+
+  // Finance (the admin portal). The Core API checks the staff member's permission; staff_user_id
+  // is who acts. Status changes are guarded by the current status, so a retry can't apply twice;
+  // each one is written to the audit log in the same transaction.
+
+  // ListPayoutQueue lists payouts for finance, oldest first: in one status, or with none, those
+  // waiting for approval (REQUESTED and PENDING_APPROVAL).
+  rpc ListPayoutQueue(ListPayoutQueueRequest) returns (ListPayoutQueueResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ApprovePayout approves a payout. Above the two-person threshold the first approval moves it
+  // to PENDING_APPROVAL and a different staff member's to APPROVED; the same person again gets
+  // second_approver_required. Nobody approves their own payout (forbidden).
+  rpc ApprovePayout(ApprovePayoutRequest) returns (ApprovePayoutResponse);
+  // MarkPayoutSent records that the bank transfer was initiated: the amount moves from the
+  // driver's earnings to the payout clearing account.
+  rpc MarkPayoutSent(MarkPayoutSentRequest) returns (MarkPayoutSentResponse);
+  // MarkPayoutPaid records the bank's confirmation and its reference.
+  rpc MarkPayoutPaid(MarkPayoutPaidRequest) returns (MarkPayoutPaidResponse);
+  // MarkPayoutFailed records a failed transfer; the amount returns to the driver's available
+  // earnings.
+  rpc MarkPayoutFailed(MarkPayoutFailedRequest) returns (MarkPayoutFailedResponse);
+  // VerifyPayoutAccount marks a driver's bank account as verified.
+  rpc VerifyPayoutAccount(VerifyPayoutAccountRequest) returns (VerifyPayoutAccountResponse);
+  // RefundBooking refunds a wallet-paid booking to the customer's wallet: once, and at most the
+  // amount paid (conflict otherwise). The platform bears the refund; the driver's earning stands.
+  rpc RefundBooking(RefundBookingRequest) returns (RefundBookingResponse);
+  // GetBookingRefunds returns the refunded amount of each of the bookings that has a refund.
+  rpc GetBookingRefunds(GetBookingRefundsRequest) returns (GetBookingRefundsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListCommissionRules lists the commission rates, past, current and scheduled.
+  rpc ListCommissionRules(ListCommissionRulesRequest) returns (ListCommissionRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
+  // same service and vehicle type then. Rates never change retroactively.
+  rpc ScheduleCommissionRule(ScheduleCommissionRuleRequest) returns (ScheduleCommissionRuleResponse);
 }
 
 // Money is an amount in the currency's minor unit: Rs. 850.00 is 85000 LKR.
@@ -379,4 +417,133 @@ message RequestPayoutRequest {
 
 message RequestPayoutResponse {
   Payout payout = 1;
+}
+
+// ---------------------------------------------------------------- finance
+
+// StaffPayout is a payout with what finance needs to decide on it.
+message StaffPayout {
+  Payout payout = 1;
+  string driver_user_id = 2;
+  PayoutAccount account = 3;
+  optional string approved_by_user_id = 4;
+  optional string second_approver_user_id = 5;
+  // Above the two-person threshold, until a second staff member approves.
+  bool needs_second_approver = 6;
+  optional string bank_reference = 7;
+}
+
+message ListPayoutQueueRequest {
+  // UNSPECIFIED: REQUESTED and PENDING_APPROVAL.
+  PayoutStatus status = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListPayoutQueueResponse {
+  repeated StaffPayout items = 1;
+  string next_cursor = 2;
+}
+
+message ApprovePayoutRequest {
+  string payout_id = 1;
+  string staff_user_id = 2;
+}
+
+message ApprovePayoutResponse {
+  StaffPayout payout = 1;
+}
+
+message MarkPayoutSentRequest {
+  string payout_id = 1;
+  string staff_user_id = 2;
+}
+
+message MarkPayoutSentResponse {
+  StaffPayout payout = 1;
+}
+
+message MarkPayoutPaidRequest {
+  string payout_id = 1;
+  string staff_user_id = 2;
+  // The bank's transfer reference, such as CEFT-20260907-001234.
+  string bank_reference = 3;
+}
+
+message MarkPayoutPaidResponse {
+  StaffPayout payout = 1;
+}
+
+message MarkPayoutFailedRequest {
+  string payout_id = 1;
+  string staff_user_id = 2;
+  string reason = 3;
+}
+
+message MarkPayoutFailedResponse {
+  StaffPayout payout = 1;
+}
+
+message VerifyPayoutAccountRequest {
+  string account_id = 1;
+  string staff_user_id = 2;
+}
+
+message VerifyPayoutAccountResponse {
+  PayoutAccount account = 1;
+}
+
+message RefundBookingRequest {
+  string booking_id = 1;
+  Money amount = 2;
+  string reason = 3;
+  string staff_user_id = 4;
+  string idempotency_key = 5;
+}
+
+message RefundBookingResponse {
+  string refund_id = 1;
+  Money refunded = 2;
+  // The customer's wallet after the refund.
+  Money wallet_balance = 3;
+}
+
+message GetBookingRefundsRequest {
+  repeated string booking_ids = 1;
+}
+
+message GetBookingRefundsResponse {
+  // Booking id to the refunded amount; bookings without a refund are left out.
+  map<string, Money> refunded = 1;
+}
+
+message CommissionRule {
+  string id = 1;
+  ServiceType service_type = 2;
+  // Empty applies to every vehicle type.
+  string vehicle_type_code = 3;
+  int32 rate_bps = 4;
+  google.protobuf.Timestamp effective_from = 5;
+  // Unset while open-ended.
+  google.protobuf.Timestamp effective_until = 6;
+}
+
+message ListCommissionRulesRequest {}
+
+message ListCommissionRulesResponse {
+  repeated CommissionRule items = 1;
+}
+
+message ScheduleCommissionRuleRequest {
+  ServiceType service_type = 1;
+  // Empty for every vehicle type.
+  string vehicle_type_code = 2;
+  int32 rate_bps = 3;
+  // Must be in the future.
+  google.protobuf.Timestamp effective_from = 4;
+  string staff_user_id = 5;
+}
+
+message ScheduleCommissionRuleResponse {
+  CommissionRule rule = 1;
 }

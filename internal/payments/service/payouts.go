@@ -3,11 +3,9 @@ package service
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -97,19 +95,9 @@ func (s *Service) SetPayoutAccount(ctx context.Context, driverID uuid.UUID, in B
 
 // Payouts pages through the driver's payouts, newest first.
 func (s *Service) Payouts(ctx context.Context, driverID uuid.UUID, limit int, cursor string) ([]Payout, string, error) {
-	var after *repository.PayoutCursor
-	if cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(cursor)
-		at, id, ok := strings.Cut(string(raw), "|")
-		if err != nil || !ok {
-			return nil, "", badCursor
-		}
-		t, terr := time.Parse(time.RFC3339Nano, at)
-		u, uerr := uuid.Parse(id)
-		if terr != nil || uerr != nil {
-			return nil, "", badCursor
-		}
-		after = &repository.PayoutCursor{CreatedAt: t, ID: u}
+	after, err := decodePayoutCursor(cursor)
+	if err != nil {
+		return nil, "", err
 	}
 	n := pageSize(limit)
 	items, err := s.repo.Payouts(ctx, driverID, after, n+1)
@@ -119,8 +107,7 @@ func (s *Service) Payouts(ctx context.Context, driverID uuid.UUID, limit int, cu
 	next := ""
 	if len(items) > n {
 		items = items[:n]
-		last := items[n-1]
-		next = base64.RawURLEncoding.EncodeToString([]byte(last.RequestedAt.UTC().Format(time.RFC3339Nano) + "|" + last.ID.String()))
+		next = encodePayoutCursor(items[n-1].RequestedAt, items[n-1].ID)
 	}
 	return items, next, nil
 }

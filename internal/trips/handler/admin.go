@@ -19,6 +19,7 @@ func (h *Handler) registerAdmin(g httpx.Groups) {
 	g.Admin.GET("/trips", h.adminTrips)
 	g.Admin.POST("/trips/:tripId/cancel", h.adminCancelTrip, g.Can("user.suspend"))
 	g.Admin.GET("/bookings", h.adminBookings)
+	g.Admin.POST("/bookings/:bookingId/refund", h.adminRefund, g.Can("payout.approve"), g.Idempotent)
 	sos := g.Can("sos.handle")
 	g.Admin.GET("/sos-alerts", h.adminSOSAlerts, sos)
 	g.Admin.POST("/sos-alerts/:alertId/acknowledge", h.adminAcknowledgeSOS, sos)
@@ -57,7 +58,27 @@ func adminBookingAPI(b service.AdminBooking) api.AdminBooking {
 		by := api.AdminBookingCancelledBy(*b.CancelledBy)
 		out.CancelledBy = &by
 	}
+	if b.Refunded != nil {
+		m := money(*b.Refunded, b.Currency)
+		out.Refunded = &m
+	}
 	return out
+}
+
+func (h *Handler) adminRefund(c echo.Context) error {
+	id, err := pathID(c, "bookingId")
+	if err != nil {
+		return err
+	}
+	var in api.RefundInput
+	if err := httpx.Decode(c, &in); err != nil {
+		return err
+	}
+	b, err := h.svc.StaffRefund(c.Request().Context(), id, in.Amount.AmountCents, in.Amount.Currency, in.Reason, c.Request().Header.Get("Idempotency-Key"))
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, adminBookingAPI(b))
 }
 
 func adminSOSAPI(v service.SOSView) api.AdminSosAlert {

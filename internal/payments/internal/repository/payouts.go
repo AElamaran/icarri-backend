@@ -14,6 +14,7 @@ import (
 // PayoutAccount is a driver's bank account for payouts. The number is held only encrypted.
 type PayoutAccount struct {
 	ID           uuid.UUID
+	OwnerID      uuid.UUID // the driver
 	BankCode     string
 	BranchCode   string
 	Holder       string
@@ -23,11 +24,11 @@ type PayoutAccount struct {
 	AllowedAfter time.Time
 }
 
-const payoutAccountColumns = `id, bank_code, branch_code, account_holder_name, account_number_bidx, account_number_hint, status, payouts_allowed_after`
+const payoutAccountColumns = `id, user_id, bank_code, branch_code, account_holder_name, account_number_bidx, account_number_hint, status, payouts_allowed_after`
 
 func scanPayoutAccount(row pgx.Row) (PayoutAccount, error) {
 	var a PayoutAccount
-	err := row.Scan(&a.ID, &a.BankCode, &a.BranchCode, &a.Holder, &a.NumberBidx, &a.NumberHint, &a.Status, &a.AllowedAfter)
+	err := row.Scan(&a.ID, &a.OwnerID, &a.BankCode, &a.BranchCode, &a.Holder, &a.NumberBidx, &a.NumberHint, &a.Status, &a.AllowedAfter)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PayoutAccount{}, ErrNotFound
 	}

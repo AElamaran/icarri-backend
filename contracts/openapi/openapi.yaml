@@ -2590,7 +2590,7 @@ paths:
     get:
       operationId: adminListBookings
       summary: Find bookings
-      description: By reference, by customer, or by trip.
+      description: By reference, by customer, or by trip. 503 when a booking on the page was refunded and the Payments service is down.
       tags: [Admin operations]
       security: [{staffBearer: []}]
       x-stage: L
@@ -2621,6 +2621,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
   /v1/admin/bookings/{bookingId}/refund:
     parameters:
       - $ref: '#/components/parameters/BookingId'

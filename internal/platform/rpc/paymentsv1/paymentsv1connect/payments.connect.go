@@ -73,6 +73,36 @@ const (
 	// PaymentsServiceRequestPayoutProcedure is the fully-qualified name of the PaymentsService's
 	// RequestPayout RPC.
 	PaymentsServiceRequestPayoutProcedure = "/msr.payments.v1.PaymentsService/RequestPayout"
+	// PaymentsServiceListPayoutQueueProcedure is the fully-qualified name of the PaymentsService's
+	// ListPayoutQueue RPC.
+	PaymentsServiceListPayoutQueueProcedure = "/msr.payments.v1.PaymentsService/ListPayoutQueue"
+	// PaymentsServiceApprovePayoutProcedure is the fully-qualified name of the PaymentsService's
+	// ApprovePayout RPC.
+	PaymentsServiceApprovePayoutProcedure = "/msr.payments.v1.PaymentsService/ApprovePayout"
+	// PaymentsServiceMarkPayoutSentProcedure is the fully-qualified name of the PaymentsService's
+	// MarkPayoutSent RPC.
+	PaymentsServiceMarkPayoutSentProcedure = "/msr.payments.v1.PaymentsService/MarkPayoutSent"
+	// PaymentsServiceMarkPayoutPaidProcedure is the fully-qualified name of the PaymentsService's
+	// MarkPayoutPaid RPC.
+	PaymentsServiceMarkPayoutPaidProcedure = "/msr.payments.v1.PaymentsService/MarkPayoutPaid"
+	// PaymentsServiceMarkPayoutFailedProcedure is the fully-qualified name of the PaymentsService's
+	// MarkPayoutFailed RPC.
+	PaymentsServiceMarkPayoutFailedProcedure = "/msr.payments.v1.PaymentsService/MarkPayoutFailed"
+	// PaymentsServiceVerifyPayoutAccountProcedure is the fully-qualified name of the PaymentsService's
+	// VerifyPayoutAccount RPC.
+	PaymentsServiceVerifyPayoutAccountProcedure = "/msr.payments.v1.PaymentsService/VerifyPayoutAccount"
+	// PaymentsServiceRefundBookingProcedure is the fully-qualified name of the PaymentsService's
+	// RefundBooking RPC.
+	PaymentsServiceRefundBookingProcedure = "/msr.payments.v1.PaymentsService/RefundBooking"
+	// PaymentsServiceGetBookingRefundsProcedure is the fully-qualified name of the PaymentsService's
+	// GetBookingRefunds RPC.
+	PaymentsServiceGetBookingRefundsProcedure = "/msr.payments.v1.PaymentsService/GetBookingRefunds"
+	// PaymentsServiceListCommissionRulesProcedure is the fully-qualified name of the PaymentsService's
+	// ListCommissionRules RPC.
+	PaymentsServiceListCommissionRulesProcedure = "/msr.payments.v1.PaymentsService/ListCommissionRules"
+	// PaymentsServiceScheduleCommissionRuleProcedure is the fully-qualified name of the
+	// PaymentsService's ScheduleCommissionRule RPC.
+	PaymentsServiceScheduleCommissionRuleProcedure = "/msr.payments.v1.PaymentsService/ScheduleCommissionRule"
 )
 
 // PaymentsServiceClient is a client for the msr.payments.v1.PaymentsService service.
@@ -103,6 +133,33 @@ type PaymentsServiceClient interface {
 	ListPayouts(context.Context, *connect.Request[paymentsv1.ListPayoutsRequest]) (*connect.Response[paymentsv1.ListPayoutsResponse], error)
 	// RequestPayout asks for an early payout of available earnings to a verified account.
 	RequestPayout(context.Context, *connect.Request[paymentsv1.RequestPayoutRequest]) (*connect.Response[paymentsv1.RequestPayoutResponse], error)
+	// ListPayoutQueue lists payouts for finance, oldest first: in one status, or with none, those
+	// waiting for approval (REQUESTED and PENDING_APPROVAL).
+	ListPayoutQueue(context.Context, *connect.Request[paymentsv1.ListPayoutQueueRequest]) (*connect.Response[paymentsv1.ListPayoutQueueResponse], error)
+	// ApprovePayout approves a payout. Above the two-person threshold the first approval moves it
+	// to PENDING_APPROVAL and a different staff member's to APPROVED; the same person again gets
+	// second_approver_required. Nobody approves their own payout (forbidden).
+	ApprovePayout(context.Context, *connect.Request[paymentsv1.ApprovePayoutRequest]) (*connect.Response[paymentsv1.ApprovePayoutResponse], error)
+	// MarkPayoutSent records that the bank transfer was initiated: the amount moves from the
+	// driver's earnings to the payout clearing account.
+	MarkPayoutSent(context.Context, *connect.Request[paymentsv1.MarkPayoutSentRequest]) (*connect.Response[paymentsv1.MarkPayoutSentResponse], error)
+	// MarkPayoutPaid records the bank's confirmation and its reference.
+	MarkPayoutPaid(context.Context, *connect.Request[paymentsv1.MarkPayoutPaidRequest]) (*connect.Response[paymentsv1.MarkPayoutPaidResponse], error)
+	// MarkPayoutFailed records a failed transfer; the amount returns to the driver's available
+	// earnings.
+	MarkPayoutFailed(context.Context, *connect.Request[paymentsv1.MarkPayoutFailedRequest]) (*connect.Response[paymentsv1.MarkPayoutFailedResponse], error)
+	// VerifyPayoutAccount marks a driver's bank account as verified.
+	VerifyPayoutAccount(context.Context, *connect.Request[paymentsv1.VerifyPayoutAccountRequest]) (*connect.Response[paymentsv1.VerifyPayoutAccountResponse], error)
+	// RefundBooking refunds a wallet-paid booking to the customer's wallet: once, and at most the
+	// amount paid (conflict otherwise). The platform bears the refund; the driver's earning stands.
+	RefundBooking(context.Context, *connect.Request[paymentsv1.RefundBookingRequest]) (*connect.Response[paymentsv1.RefundBookingResponse], error)
+	// GetBookingRefunds returns the refunded amount of each of the bookings that has a refund.
+	GetBookingRefunds(context.Context, *connect.Request[paymentsv1.GetBookingRefundsRequest]) (*connect.Response[paymentsv1.GetBookingRefundsResponse], error)
+	// ListCommissionRules lists the commission rates, past, current and scheduled.
+	ListCommissionRules(context.Context, *connect.Request[paymentsv1.ListCommissionRulesRequest]) (*connect.Response[paymentsv1.ListCommissionRulesResponse], error)
+	// ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
+	// same service and vehicle type then. Rates never change retroactively.
+	ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the msr.payments.v1.PaymentsService service. By
@@ -189,6 +246,69 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("RequestPayout")),
 			connect.WithClientOptions(opts...),
 		),
+		listPayoutQueue: connect.NewClient[paymentsv1.ListPayoutQueueRequest, paymentsv1.ListPayoutQueueResponse](
+			httpClient,
+			baseURL+PaymentsServiceListPayoutQueueProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListPayoutQueue")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		approvePayout: connect.NewClient[paymentsv1.ApprovePayoutRequest, paymentsv1.ApprovePayoutResponse](
+			httpClient,
+			baseURL+PaymentsServiceApprovePayoutProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ApprovePayout")),
+			connect.WithClientOptions(opts...),
+		),
+		markPayoutSent: connect.NewClient[paymentsv1.MarkPayoutSentRequest, paymentsv1.MarkPayoutSentResponse](
+			httpClient,
+			baseURL+PaymentsServiceMarkPayoutSentProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutSent")),
+			connect.WithClientOptions(opts...),
+		),
+		markPayoutPaid: connect.NewClient[paymentsv1.MarkPayoutPaidRequest, paymentsv1.MarkPayoutPaidResponse](
+			httpClient,
+			baseURL+PaymentsServiceMarkPayoutPaidProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutPaid")),
+			connect.WithClientOptions(opts...),
+		),
+		markPayoutFailed: connect.NewClient[paymentsv1.MarkPayoutFailedRequest, paymentsv1.MarkPayoutFailedResponse](
+			httpClient,
+			baseURL+PaymentsServiceMarkPayoutFailedProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutFailed")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyPayoutAccount: connect.NewClient[paymentsv1.VerifyPayoutAccountRequest, paymentsv1.VerifyPayoutAccountResponse](
+			httpClient,
+			baseURL+PaymentsServiceVerifyPayoutAccountProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("VerifyPayoutAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		refundBooking: connect.NewClient[paymentsv1.RefundBookingRequest, paymentsv1.RefundBookingResponse](
+			httpClient,
+			baseURL+PaymentsServiceRefundBookingProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("RefundBooking")),
+			connect.WithClientOptions(opts...),
+		),
+		getBookingRefunds: connect.NewClient[paymentsv1.GetBookingRefundsRequest, paymentsv1.GetBookingRefundsResponse](
+			httpClient,
+			baseURL+PaymentsServiceGetBookingRefundsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("GetBookingRefunds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCommissionRules: connect.NewClient[paymentsv1.ListCommissionRulesRequest, paymentsv1.ListCommissionRulesResponse](
+			httpClient,
+			baseURL+PaymentsServiceListCommissionRulesProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListCommissionRules")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		scheduleCommissionRule: connect.NewClient[paymentsv1.ScheduleCommissionRuleRequest, paymentsv1.ScheduleCommissionRuleResponse](
+			httpClient,
+			baseURL+PaymentsServiceScheduleCommissionRuleProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ScheduleCommissionRule")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -205,6 +325,16 @@ type paymentsServiceClient struct {
 	setPayoutAccount       *connect.Client[paymentsv1.SetPayoutAccountRequest, paymentsv1.SetPayoutAccountResponse]
 	listPayouts            *connect.Client[paymentsv1.ListPayoutsRequest, paymentsv1.ListPayoutsResponse]
 	requestPayout          *connect.Client[paymentsv1.RequestPayoutRequest, paymentsv1.RequestPayoutResponse]
+	listPayoutQueue        *connect.Client[paymentsv1.ListPayoutQueueRequest, paymentsv1.ListPayoutQueueResponse]
+	approvePayout          *connect.Client[paymentsv1.ApprovePayoutRequest, paymentsv1.ApprovePayoutResponse]
+	markPayoutSent         *connect.Client[paymentsv1.MarkPayoutSentRequest, paymentsv1.MarkPayoutSentResponse]
+	markPayoutPaid         *connect.Client[paymentsv1.MarkPayoutPaidRequest, paymentsv1.MarkPayoutPaidResponse]
+	markPayoutFailed       *connect.Client[paymentsv1.MarkPayoutFailedRequest, paymentsv1.MarkPayoutFailedResponse]
+	verifyPayoutAccount    *connect.Client[paymentsv1.VerifyPayoutAccountRequest, paymentsv1.VerifyPayoutAccountResponse]
+	refundBooking          *connect.Client[paymentsv1.RefundBookingRequest, paymentsv1.RefundBookingResponse]
+	getBookingRefunds      *connect.Client[paymentsv1.GetBookingRefundsRequest, paymentsv1.GetBookingRefundsResponse]
+	listCommissionRules    *connect.Client[paymentsv1.ListCommissionRulesRequest, paymentsv1.ListCommissionRulesResponse]
+	scheduleCommissionRule *connect.Client[paymentsv1.ScheduleCommissionRuleRequest, paymentsv1.ScheduleCommissionRuleResponse]
 }
 
 // GetWallet calls msr.payments.v1.PaymentsService.GetWallet.
@@ -262,6 +392,56 @@ func (c *paymentsServiceClient) RequestPayout(ctx context.Context, req *connect.
 	return c.requestPayout.CallUnary(ctx, req)
 }
 
+// ListPayoutQueue calls msr.payments.v1.PaymentsService.ListPayoutQueue.
+func (c *paymentsServiceClient) ListPayoutQueue(ctx context.Context, req *connect.Request[paymentsv1.ListPayoutQueueRequest]) (*connect.Response[paymentsv1.ListPayoutQueueResponse], error) {
+	return c.listPayoutQueue.CallUnary(ctx, req)
+}
+
+// ApprovePayout calls msr.payments.v1.PaymentsService.ApprovePayout.
+func (c *paymentsServiceClient) ApprovePayout(ctx context.Context, req *connect.Request[paymentsv1.ApprovePayoutRequest]) (*connect.Response[paymentsv1.ApprovePayoutResponse], error) {
+	return c.approvePayout.CallUnary(ctx, req)
+}
+
+// MarkPayoutSent calls msr.payments.v1.PaymentsService.MarkPayoutSent.
+func (c *paymentsServiceClient) MarkPayoutSent(ctx context.Context, req *connect.Request[paymentsv1.MarkPayoutSentRequest]) (*connect.Response[paymentsv1.MarkPayoutSentResponse], error) {
+	return c.markPayoutSent.CallUnary(ctx, req)
+}
+
+// MarkPayoutPaid calls msr.payments.v1.PaymentsService.MarkPayoutPaid.
+func (c *paymentsServiceClient) MarkPayoutPaid(ctx context.Context, req *connect.Request[paymentsv1.MarkPayoutPaidRequest]) (*connect.Response[paymentsv1.MarkPayoutPaidResponse], error) {
+	return c.markPayoutPaid.CallUnary(ctx, req)
+}
+
+// MarkPayoutFailed calls msr.payments.v1.PaymentsService.MarkPayoutFailed.
+func (c *paymentsServiceClient) MarkPayoutFailed(ctx context.Context, req *connect.Request[paymentsv1.MarkPayoutFailedRequest]) (*connect.Response[paymentsv1.MarkPayoutFailedResponse], error) {
+	return c.markPayoutFailed.CallUnary(ctx, req)
+}
+
+// VerifyPayoutAccount calls msr.payments.v1.PaymentsService.VerifyPayoutAccount.
+func (c *paymentsServiceClient) VerifyPayoutAccount(ctx context.Context, req *connect.Request[paymentsv1.VerifyPayoutAccountRequest]) (*connect.Response[paymentsv1.VerifyPayoutAccountResponse], error) {
+	return c.verifyPayoutAccount.CallUnary(ctx, req)
+}
+
+// RefundBooking calls msr.payments.v1.PaymentsService.RefundBooking.
+func (c *paymentsServiceClient) RefundBooking(ctx context.Context, req *connect.Request[paymentsv1.RefundBookingRequest]) (*connect.Response[paymentsv1.RefundBookingResponse], error) {
+	return c.refundBooking.CallUnary(ctx, req)
+}
+
+// GetBookingRefunds calls msr.payments.v1.PaymentsService.GetBookingRefunds.
+func (c *paymentsServiceClient) GetBookingRefunds(ctx context.Context, req *connect.Request[paymentsv1.GetBookingRefundsRequest]) (*connect.Response[paymentsv1.GetBookingRefundsResponse], error) {
+	return c.getBookingRefunds.CallUnary(ctx, req)
+}
+
+// ListCommissionRules calls msr.payments.v1.PaymentsService.ListCommissionRules.
+func (c *paymentsServiceClient) ListCommissionRules(ctx context.Context, req *connect.Request[paymentsv1.ListCommissionRulesRequest]) (*connect.Response[paymentsv1.ListCommissionRulesResponse], error) {
+	return c.listCommissionRules.CallUnary(ctx, req)
+}
+
+// ScheduleCommissionRule calls msr.payments.v1.PaymentsService.ScheduleCommissionRule.
+func (c *paymentsServiceClient) ScheduleCommissionRule(ctx context.Context, req *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error) {
+	return c.scheduleCommissionRule.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the msr.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// GetWallet returns a user's balance and top-up limits. A user without a wallet has zero.
@@ -290,6 +470,33 @@ type PaymentsServiceHandler interface {
 	ListPayouts(context.Context, *connect.Request[paymentsv1.ListPayoutsRequest]) (*connect.Response[paymentsv1.ListPayoutsResponse], error)
 	// RequestPayout asks for an early payout of available earnings to a verified account.
 	RequestPayout(context.Context, *connect.Request[paymentsv1.RequestPayoutRequest]) (*connect.Response[paymentsv1.RequestPayoutResponse], error)
+	// ListPayoutQueue lists payouts for finance, oldest first: in one status, or with none, those
+	// waiting for approval (REQUESTED and PENDING_APPROVAL).
+	ListPayoutQueue(context.Context, *connect.Request[paymentsv1.ListPayoutQueueRequest]) (*connect.Response[paymentsv1.ListPayoutQueueResponse], error)
+	// ApprovePayout approves a payout. Above the two-person threshold the first approval moves it
+	// to PENDING_APPROVAL and a different staff member's to APPROVED; the same person again gets
+	// second_approver_required. Nobody approves their own payout (forbidden).
+	ApprovePayout(context.Context, *connect.Request[paymentsv1.ApprovePayoutRequest]) (*connect.Response[paymentsv1.ApprovePayoutResponse], error)
+	// MarkPayoutSent records that the bank transfer was initiated: the amount moves from the
+	// driver's earnings to the payout clearing account.
+	MarkPayoutSent(context.Context, *connect.Request[paymentsv1.MarkPayoutSentRequest]) (*connect.Response[paymentsv1.MarkPayoutSentResponse], error)
+	// MarkPayoutPaid records the bank's confirmation and its reference.
+	MarkPayoutPaid(context.Context, *connect.Request[paymentsv1.MarkPayoutPaidRequest]) (*connect.Response[paymentsv1.MarkPayoutPaidResponse], error)
+	// MarkPayoutFailed records a failed transfer; the amount returns to the driver's available
+	// earnings.
+	MarkPayoutFailed(context.Context, *connect.Request[paymentsv1.MarkPayoutFailedRequest]) (*connect.Response[paymentsv1.MarkPayoutFailedResponse], error)
+	// VerifyPayoutAccount marks a driver's bank account as verified.
+	VerifyPayoutAccount(context.Context, *connect.Request[paymentsv1.VerifyPayoutAccountRequest]) (*connect.Response[paymentsv1.VerifyPayoutAccountResponse], error)
+	// RefundBooking refunds a wallet-paid booking to the customer's wallet: once, and at most the
+	// amount paid (conflict otherwise). The platform bears the refund; the driver's earning stands.
+	RefundBooking(context.Context, *connect.Request[paymentsv1.RefundBookingRequest]) (*connect.Response[paymentsv1.RefundBookingResponse], error)
+	// GetBookingRefunds returns the refunded amount of each of the bookings that has a refund.
+	GetBookingRefunds(context.Context, *connect.Request[paymentsv1.GetBookingRefundsRequest]) (*connect.Response[paymentsv1.GetBookingRefundsResponse], error)
+	// ListCommissionRules lists the commission rates, past, current and scheduled.
+	ListCommissionRules(context.Context, *connect.Request[paymentsv1.ListCommissionRulesRequest]) (*connect.Response[paymentsv1.ListCommissionRulesResponse], error)
+	// ScheduleCommissionRule starts a rate at a future time and ends the open-ended rate of the
+	// same service and vehicle type then. Rates never change retroactively.
+	ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -372,6 +579,69 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("RequestPayout")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceListPayoutQueueHandler := connect.NewUnaryHandler(
+		PaymentsServiceListPayoutQueueProcedure,
+		svc.ListPayoutQueue,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListPayoutQueue")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceApprovePayoutHandler := connect.NewUnaryHandler(
+		PaymentsServiceApprovePayoutProcedure,
+		svc.ApprovePayout,
+		connect.WithSchema(paymentsServiceMethods.ByName("ApprovePayout")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceMarkPayoutSentHandler := connect.NewUnaryHandler(
+		PaymentsServiceMarkPayoutSentProcedure,
+		svc.MarkPayoutSent,
+		connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutSent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceMarkPayoutPaidHandler := connect.NewUnaryHandler(
+		PaymentsServiceMarkPayoutPaidProcedure,
+		svc.MarkPayoutPaid,
+		connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutPaid")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceMarkPayoutFailedHandler := connect.NewUnaryHandler(
+		PaymentsServiceMarkPayoutFailedProcedure,
+		svc.MarkPayoutFailed,
+		connect.WithSchema(paymentsServiceMethods.ByName("MarkPayoutFailed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceVerifyPayoutAccountHandler := connect.NewUnaryHandler(
+		PaymentsServiceVerifyPayoutAccountProcedure,
+		svc.VerifyPayoutAccount,
+		connect.WithSchema(paymentsServiceMethods.ByName("VerifyPayoutAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceRefundBookingHandler := connect.NewUnaryHandler(
+		PaymentsServiceRefundBookingProcedure,
+		svc.RefundBooking,
+		connect.WithSchema(paymentsServiceMethods.ByName("RefundBooking")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceGetBookingRefundsHandler := connect.NewUnaryHandler(
+		PaymentsServiceGetBookingRefundsProcedure,
+		svc.GetBookingRefunds,
+		connect.WithSchema(paymentsServiceMethods.ByName("GetBookingRefunds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListCommissionRulesHandler := connect.NewUnaryHandler(
+		PaymentsServiceListCommissionRulesProcedure,
+		svc.ListCommissionRules,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListCommissionRules")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceScheduleCommissionRuleHandler := connect.NewUnaryHandler(
+		PaymentsServiceScheduleCommissionRuleProcedure,
+		svc.ScheduleCommissionRule,
+		connect.WithSchema(paymentsServiceMethods.ByName("ScheduleCommissionRule")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/msr.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceGetWalletProcedure:
@@ -396,6 +666,26 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceListPayoutsHandler.ServeHTTP(w, r)
 		case PaymentsServiceRequestPayoutProcedure:
 			paymentsServiceRequestPayoutHandler.ServeHTTP(w, r)
+		case PaymentsServiceListPayoutQueueProcedure:
+			paymentsServiceListPayoutQueueHandler.ServeHTTP(w, r)
+		case PaymentsServiceApprovePayoutProcedure:
+			paymentsServiceApprovePayoutHandler.ServeHTTP(w, r)
+		case PaymentsServiceMarkPayoutSentProcedure:
+			paymentsServiceMarkPayoutSentHandler.ServeHTTP(w, r)
+		case PaymentsServiceMarkPayoutPaidProcedure:
+			paymentsServiceMarkPayoutPaidHandler.ServeHTTP(w, r)
+		case PaymentsServiceMarkPayoutFailedProcedure:
+			paymentsServiceMarkPayoutFailedHandler.ServeHTTP(w, r)
+		case PaymentsServiceVerifyPayoutAccountProcedure:
+			paymentsServiceVerifyPayoutAccountHandler.ServeHTTP(w, r)
+		case PaymentsServiceRefundBookingProcedure:
+			paymentsServiceRefundBookingHandler.ServeHTTP(w, r)
+		case PaymentsServiceGetBookingRefundsProcedure:
+			paymentsServiceGetBookingRefundsHandler.ServeHTTP(w, r)
+		case PaymentsServiceListCommissionRulesProcedure:
+			paymentsServiceListCommissionRulesHandler.ServeHTTP(w, r)
+		case PaymentsServiceScheduleCommissionRuleProcedure:
+			paymentsServiceScheduleCommissionRuleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -447,4 +737,44 @@ func (UnimplementedPaymentsServiceHandler) ListPayouts(context.Context, *connect
 
 func (UnimplementedPaymentsServiceHandler) RequestPayout(context.Context, *connect.Request[paymentsv1.RequestPayoutRequest]) (*connect.Response[paymentsv1.RequestPayoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.RequestPayout is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListPayoutQueue(context.Context, *connect.Request[paymentsv1.ListPayoutQueueRequest]) (*connect.Response[paymentsv1.ListPayoutQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ListPayoutQueue is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ApprovePayout(context.Context, *connect.Request[paymentsv1.ApprovePayoutRequest]) (*connect.Response[paymentsv1.ApprovePayoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ApprovePayout is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) MarkPayoutSent(context.Context, *connect.Request[paymentsv1.MarkPayoutSentRequest]) (*connect.Response[paymentsv1.MarkPayoutSentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.MarkPayoutSent is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) MarkPayoutPaid(context.Context, *connect.Request[paymentsv1.MarkPayoutPaidRequest]) (*connect.Response[paymentsv1.MarkPayoutPaidResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.MarkPayoutPaid is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) MarkPayoutFailed(context.Context, *connect.Request[paymentsv1.MarkPayoutFailedRequest]) (*connect.Response[paymentsv1.MarkPayoutFailedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.MarkPayoutFailed is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) VerifyPayoutAccount(context.Context, *connect.Request[paymentsv1.VerifyPayoutAccountRequest]) (*connect.Response[paymentsv1.VerifyPayoutAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.VerifyPayoutAccount is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) RefundBooking(context.Context, *connect.Request[paymentsv1.RefundBookingRequest]) (*connect.Response[paymentsv1.RefundBookingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.RefundBooking is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) GetBookingRefunds(context.Context, *connect.Request[paymentsv1.GetBookingRefundsRequest]) (*connect.Response[paymentsv1.GetBookingRefundsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.GetBookingRefunds is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListCommissionRules(context.Context, *connect.Request[paymentsv1.ListCommissionRulesRequest]) (*connect.Response[paymentsv1.ListCommissionRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ListCommissionRules is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ScheduleCommissionRule(context.Context, *connect.Request[paymentsv1.ScheduleCommissionRuleRequest]) (*connect.Response[paymentsv1.ScheduleCommissionRuleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("msr.payments.v1.PaymentsService.ScheduleCommissionRule is not implemented"))
 }

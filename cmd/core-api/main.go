@@ -113,7 +113,6 @@ func run() error {
 	// Money lives in the Payments service; the Core API asks it over connect-go (ADR 0002). It is
 	// not a readiness check: if Payments is down, only the money endpoints answer 503.
 	paymentsClient := wallet.NewPaymentsClient(&http.Client{Timeout: 10 * time.Second}, cfg.Payments.URL, cfg.Payments.Token)
-	walletMod := wallet.New(paymentsClient)
 
 	// Staff actions are written to platform.audit_log in the same transaction.
 	auditLog := audit.New(pool)
@@ -124,6 +123,7 @@ func run() error {
 	})
 	identityMod.UseMe(profileMod.Me)
 	fleetMod.UseNames(profileMod)
+	walletMod := wallet.New(paymentsClient, profileMod)
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient, Audit: auditLog})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
 	profileMod.UseShifts(dispatchMod) // suspending a driver takes them offline

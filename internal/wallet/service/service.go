@@ -17,10 +17,13 @@ import (
 type Payments = paymentsv1connect.PaymentsServiceClient
 
 // Service calls the Payments service for the money screens.
-type Service struct{ payments Payments }
+type Service struct {
+	payments Payments
+	names    Names
+}
 
 // New returns the service.
-func New(p Payments) *Service { return &Service{payments: p} }
+func New(p Payments, names Names) *Service { return &Service{payments: p, names: names} }
 
 // call runs one Payments call and turns its error into the API's problem.
 func call[Req, Res any](ctx context.Context, f func(context.Context, *connect.Request[Req]) (*connect.Response[Res], error), req *Req) (*Res, error) {

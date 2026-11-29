@@ -11,6 +11,7 @@ import (
 
 	"github.com/icarri/icarri-backend/internal/payments/service"
 	"github.com/icarri/icarri-backend/internal/payments/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
@@ -36,7 +37,7 @@ func setup(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	repo := servicetest.NewRepository()
-	return fixture{svc: service.New(service.DefaultConfig(), db.NoTx{}, repo, cipher, checkout{}), repo: repo}
+	return fixture{svc: service.New(service.DefaultConfig(), db.NoTx{}, repo, cipher, checkout{}, &audit.Memory{}), repo: repo}
 }
 
 func wantProblem(t *testing.T, err error, status int, code string) *problem.Problem {

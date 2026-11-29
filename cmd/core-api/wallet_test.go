@@ -176,7 +176,7 @@ func TestMoneyEndpointsWhenPaymentsIsDown(t *testing.T) {
 	down := *a
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	down.e = newServer(deps{log: log, tokens: a.tokens, contract: a.contract},
-		wallet.New(wallet.NewPaymentsClient(&http.Client{Timeout: time.Second}, "http://127.0.0.1:1", "x")))
+		wallet.New(wallet.NewPaymentsClient(&http.Client{Timeout: time.Second}, "http://127.0.0.1:1", "x"), nil))
 	token, _, _ := a.tokens.Issue(reqctx.Principal{UserID: uuid.New(), SessionID: uuid.New(), Audience: reqctx.AudienceApp, Roles: []string{reqctx.RoleCustomer}})
 	if code, body := down.call(t, http.MethodGet, "/v1/me/wallet", token, nil); code != 503 || body["code"] != "service_unavailable" {
 		t.Fatalf("payments down: %d %v", code, body)

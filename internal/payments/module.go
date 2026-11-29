@@ -10,6 +10,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/payments/handler"
 	"github.com/icarri/icarri-backend/internal/payments/internal/repository"
 	"github.com/icarri/icarri-backend/internal/payments/service"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/rpc"
 	"github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1/paymentsv1connect"
@@ -32,6 +33,7 @@ type Deps struct {
 	ServiceToken string // the credential the Core API must present
 	PublicURL    string // where the apps reach the checkout pages
 	Log          *slog.Logger
+	Audit        audit.Recorder // staff actions; New writes them to the payments database
 }
 
 // Module is the Payments & Wallet service: wiring only.
@@ -44,18 +46,19 @@ type Module struct {
 
 // New wires the service on its PostgreSQL database.
 func New(pool *pgxpool.Pool, d Deps) *Module {
+	d.Audit = audit.New(pool)
 	return wire(db.Pool{Pool: pool}, repository.New(pool), d)
 }
 
 // NewWithRepository wires the service on the given repository without database transactions
-// (tests with an in-memory repository).
+// (tests with an in-memory repository and an audit.Memory).
 func NewWithRepository(repo Repository, d Deps) *Module { return wire(db.NoTx{}, repo, d) }
 
 func wire(tx db.Transactor, repo Repository, d Deps) *Module {
 	// The checkout's signing secret is derived from the service credential, so it is never a
 	// separate value to configure, and nobody without the credential can confirm a payment.
 	checkout := handler.NewFakeCheckout(d.PublicURL, []byte("fake-checkout:"+d.ServiceToken))
-	svc := service.New(d.Config, tx, repo, d.Cipher, checkout)
+	svc := service.New(d.Config, tx, repo, d.Cipher, checkout, d.Audit)
 	checkout.Bind(svc, d.Log)
 	return &Module{svc: svc, checkout: checkout, token: d.ServiceToken, log: d.Log}
 }

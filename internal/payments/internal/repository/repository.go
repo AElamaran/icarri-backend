@@ -35,6 +35,8 @@ const (
 	BookingEscrow   = "BOOKING_ESCROW"
 	PlatformRevenue = "PLATFORM_REVENUE"
 	CardClearing    = "PAYHERE_CLEARING"
+	PayoutClearing  = "PAYOUT_CLEARING"
+	PlatformBank    = "PLATFORM_BANK"
 )
 
 var normalSide = map[string]string{CustomerWallet: "CREDIT", DriverEarnings: "CREDIT", CashReceivable: "DEBIT"}
@@ -104,6 +106,7 @@ type Posting struct {
 	ReferenceID    uuid.UUID
 	IdempotencyKey string
 	Memo           *string
+	Reverses       *uuid.UUID // a REVERSAL names the transaction it undoes (at most once)
 	Entries        []Entry
 }
 
@@ -122,9 +125,9 @@ func (r *Repository) Post(ctx context.Context, p Posting) (uuid.UUID, error) {
 	q := db.Q(ctx, r.pool)
 	var id uuid.UUID
 	err := q.QueryRow(ctx, `
-		INSERT INTO ledger.journal_transactions (txn_type, reference_type, reference_id, idempotency_key, memo, posted_by_service)
-		VALUES ($1, $2, $3, $4, $5, 'payments-api') RETURNING id`,
-		p.Type, p.ReferenceType, p.ReferenceID, p.IdempotencyKey, p.Memo).Scan(&id)
+		INSERT INTO ledger.journal_transactions (txn_type, reference_type, reference_id, idempotency_key, memo, reverses_txn_id, posted_by_service)
+		VALUES ($1, $2, $3, $4, $5, $6, 'payments-api') RETURNING id`,
+		p.Type, p.ReferenceType, p.ReferenceID, p.IdempotencyKey, p.Memo, p.Reverses).Scan(&id)
 	if c, ok := db.ConstraintError(err, db.CodeUniqueViolation); ok && c == "journal_transactions_idempotency_key_key" {
 		return uuid.Nil, ErrDuplicate
 	}

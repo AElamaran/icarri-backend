@@ -2,8 +2,9 @@
 
 - **Status:** Built in part: staff sign-in; driver review (drivers, vehicles and their documents,
   suspend and reinstate, file download links); users (search, overview, suspend, reactivate); trip
-  and booking lookup and cancelling a trip; the SOS queue. Each write has a permission check and an
-  audit entry. Payouts, refunds, commission rules, reference data and the audit log are next.
+  and booking lookup and cancelling a trip; the SOS queue; payouts, account verification, refunds and
+  commission rules. Each write has a permission check and an audit entry (finance actions in the
+  payments database, with the money). Reference data and the audit log are next.
   Suspension and logout also end access tokens at once (every signed-in request checks the session).
 - **Area:** admin
 - **Prototype screens:** none (the prototype covers the user apps); built in icarri-web `apps/admin`
@@ -59,6 +60,11 @@ reference data, with every action recorded in the audit log.
 - **Payouts:** a staff member can't approve their own payout or be both approvers; above Rs. 50,000 a
   second approver is required. `mark-paid` needs the bank reference.
 - **Refunds** credit the customer's wallet for a wallet-paid booking, at most once and at most the amount paid.
+  The platform bears the refund (it comes out of platform revenue); the driver's earning stands. A
+  claw-back from the driver would need its own rule (open question).
+- **Payout money:** nothing moves until `mark-sent`, which moves the amount from the driver's earnings
+  to the payout clearing account; `mark-paid` settles clearing against the platform bank account;
+  `mark-failed` after sending reverses the posting, so the amount is available again.
 - Lists are keyset paged; searches by phone use the blind index (exact number), never a scan of decrypted values.
 
 ## Acceptance criteria

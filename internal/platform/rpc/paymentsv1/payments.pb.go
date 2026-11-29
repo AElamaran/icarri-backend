@@ -2713,6 +2713,1224 @@ func (x *RequestPayoutResponse) GetPayout() *Payout {
 	return nil
 }
 
+// StaffPayout is a payout with what finance needs to decide on it.
+type StaffPayout struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Payout               *Payout                `protobuf:"bytes,1,opt,name=payout,proto3" json:"payout,omitempty"`
+	DriverUserId         string                 `protobuf:"bytes,2,opt,name=driver_user_id,json=driverUserId,proto3" json:"driver_user_id,omitempty"`
+	Account              *PayoutAccount         `protobuf:"bytes,3,opt,name=account,proto3" json:"account,omitempty"`
+	ApprovedByUserId     *string                `protobuf:"bytes,4,opt,name=approved_by_user_id,json=approvedByUserId,proto3,oneof" json:"approved_by_user_id,omitempty"`
+	SecondApproverUserId *string                `protobuf:"bytes,5,opt,name=second_approver_user_id,json=secondApproverUserId,proto3,oneof" json:"second_approver_user_id,omitempty"`
+	// Above the two-person threshold, until a second staff member approves.
+	NeedsSecondApprover bool    `protobuf:"varint,6,opt,name=needs_second_approver,json=needsSecondApprover,proto3" json:"needs_second_approver,omitempty"`
+	BankReference       *string `protobuf:"bytes,7,opt,name=bank_reference,json=bankReference,proto3,oneof" json:"bank_reference,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *StaffPayout) Reset() {
+	*x = StaffPayout{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StaffPayout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StaffPayout) ProtoMessage() {}
+
+func (x *StaffPayout) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StaffPayout.ProtoReflect.Descriptor instead.
+func (*StaffPayout) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *StaffPayout) GetPayout() *Payout {
+	if x != nil {
+		return x.Payout
+	}
+	return nil
+}
+
+func (x *StaffPayout) GetDriverUserId() string {
+	if x != nil {
+		return x.DriverUserId
+	}
+	return ""
+}
+
+func (x *StaffPayout) GetAccount() *PayoutAccount {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *StaffPayout) GetApprovedByUserId() string {
+	if x != nil && x.ApprovedByUserId != nil {
+		return *x.ApprovedByUserId
+	}
+	return ""
+}
+
+func (x *StaffPayout) GetSecondApproverUserId() string {
+	if x != nil && x.SecondApproverUserId != nil {
+		return *x.SecondApproverUserId
+	}
+	return ""
+}
+
+func (x *StaffPayout) GetNeedsSecondApprover() bool {
+	if x != nil {
+		return x.NeedsSecondApprover
+	}
+	return false
+}
+
+func (x *StaffPayout) GetBankReference() string {
+	if x != nil && x.BankReference != nil {
+		return *x.BankReference
+	}
+	return ""
+}
+
+type ListPayoutQueueRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UNSPECIFIED: REQUESTED and PENDING_APPROVAL.
+	Status        PayoutStatus `protobuf:"varint,1,opt,name=status,proto3,enum=msr.payments.v1.PayoutStatus" json:"status,omitempty"`
+	Limit         int32        `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Cursor        string       `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutQueueRequest) Reset() {
+	*x = ListPayoutQueueRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutQueueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutQueueRequest) ProtoMessage() {}
+
+func (x *ListPayoutQueueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutQueueRequest.ProtoReflect.Descriptor instead.
+func (*ListPayoutQueueRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListPayoutQueueRequest) GetStatus() PayoutStatus {
+	if x != nil {
+		return x.Status
+	}
+	return PayoutStatus_PAYOUT_STATUS_UNSPECIFIED
+}
+
+func (x *ListPayoutQueueRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListPayoutQueueRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+type ListPayoutQueueResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*StaffPayout         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextCursor    string                 `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutQueueResponse) Reset() {
+	*x = ListPayoutQueueResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutQueueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutQueueResponse) ProtoMessage() {}
+
+func (x *ListPayoutQueueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutQueueResponse.ProtoReflect.Descriptor instead.
+func (*ListPayoutQueueResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListPayoutQueueResponse) GetItems() []*StaffPayout {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListPayoutQueueResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+type ApprovePayoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	StaffUserId   string                 `protobuf:"bytes,2,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovePayoutRequest) Reset() {
+	*x = ApprovePayoutRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovePayoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovePayoutRequest) ProtoMessage() {}
+
+func (x *ApprovePayoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovePayoutRequest.ProtoReflect.Descriptor instead.
+func (*ApprovePayoutRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ApprovePayoutRequest) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *ApprovePayoutRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+type ApprovePayoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Payout        *StaffPayout           `protobuf:"bytes,1,opt,name=payout,proto3" json:"payout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovePayoutResponse) Reset() {
+	*x = ApprovePayoutResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovePayoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovePayoutResponse) ProtoMessage() {}
+
+func (x *ApprovePayoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovePayoutResponse.ProtoReflect.Descriptor instead.
+func (*ApprovePayoutResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ApprovePayoutResponse) GetPayout() *StaffPayout {
+	if x != nil {
+		return x.Payout
+	}
+	return nil
+}
+
+type MarkPayoutSentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	StaffUserId   string                 `protobuf:"bytes,2,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutSentRequest) Reset() {
+	*x = MarkPayoutSentRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutSentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutSentRequest) ProtoMessage() {}
+
+func (x *MarkPayoutSentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutSentRequest.ProtoReflect.Descriptor instead.
+func (*MarkPayoutSentRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *MarkPayoutSentRequest) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *MarkPayoutSentRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+type MarkPayoutSentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Payout        *StaffPayout           `protobuf:"bytes,1,opt,name=payout,proto3" json:"payout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutSentResponse) Reset() {
+	*x = MarkPayoutSentResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutSentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutSentResponse) ProtoMessage() {}
+
+func (x *MarkPayoutSentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutSentResponse.ProtoReflect.Descriptor instead.
+func (*MarkPayoutSentResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *MarkPayoutSentResponse) GetPayout() *StaffPayout {
+	if x != nil {
+		return x.Payout
+	}
+	return nil
+}
+
+type MarkPayoutPaidRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId    string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	StaffUserId string                 `protobuf:"bytes,2,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	// The bank's transfer reference, such as CEFT-20260907-001234.
+	BankReference string `protobuf:"bytes,3,opt,name=bank_reference,json=bankReference,proto3" json:"bank_reference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutPaidRequest) Reset() {
+	*x = MarkPayoutPaidRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutPaidRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutPaidRequest) ProtoMessage() {}
+
+func (x *MarkPayoutPaidRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutPaidRequest.ProtoReflect.Descriptor instead.
+func (*MarkPayoutPaidRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *MarkPayoutPaidRequest) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *MarkPayoutPaidRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+func (x *MarkPayoutPaidRequest) GetBankReference() string {
+	if x != nil {
+		return x.BankReference
+	}
+	return ""
+}
+
+type MarkPayoutPaidResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Payout        *StaffPayout           `protobuf:"bytes,1,opt,name=payout,proto3" json:"payout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutPaidResponse) Reset() {
+	*x = MarkPayoutPaidResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutPaidResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutPaidResponse) ProtoMessage() {}
+
+func (x *MarkPayoutPaidResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutPaidResponse.ProtoReflect.Descriptor instead.
+func (*MarkPayoutPaidResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *MarkPayoutPaidResponse) GetPayout() *StaffPayout {
+	if x != nil {
+		return x.Payout
+	}
+	return nil
+}
+
+type MarkPayoutFailedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	StaffUserId   string                 `protobuf:"bytes,2,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutFailedRequest) Reset() {
+	*x = MarkPayoutFailedRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutFailedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutFailedRequest) ProtoMessage() {}
+
+func (x *MarkPayoutFailedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutFailedRequest.ProtoReflect.Descriptor instead.
+func (*MarkPayoutFailedRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *MarkPayoutFailedRequest) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *MarkPayoutFailedRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+func (x *MarkPayoutFailedRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type MarkPayoutFailedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Payout        *StaffPayout           `protobuf:"bytes,1,opt,name=payout,proto3" json:"payout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkPayoutFailedResponse) Reset() {
+	*x = MarkPayoutFailedResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkPayoutFailedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkPayoutFailedResponse) ProtoMessage() {}
+
+func (x *MarkPayoutFailedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkPayoutFailedResponse.ProtoReflect.Descriptor instead.
+func (*MarkPayoutFailedResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *MarkPayoutFailedResponse) GetPayout() *StaffPayout {
+	if x != nil {
+		return x.Payout
+	}
+	return nil
+}
+
+type VerifyPayoutAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	StaffUserId   string                 `protobuf:"bytes,2,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyPayoutAccountRequest) Reset() {
+	*x = VerifyPayoutAccountRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyPayoutAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyPayoutAccountRequest) ProtoMessage() {}
+
+func (x *VerifyPayoutAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyPayoutAccountRequest.ProtoReflect.Descriptor instead.
+func (*VerifyPayoutAccountRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *VerifyPayoutAccountRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *VerifyPayoutAccountRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+type VerifyPayoutAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *PayoutAccount         `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyPayoutAccountResponse) Reset() {
+	*x = VerifyPayoutAccountResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyPayoutAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyPayoutAccountResponse) ProtoMessage() {}
+
+func (x *VerifyPayoutAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyPayoutAccountResponse.ProtoReflect.Descriptor instead.
+func (*VerifyPayoutAccountResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *VerifyPayoutAccountResponse) GetAccount() *PayoutAccount {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+type RefundBookingRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	BookingId      string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	Amount         *Money                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	Reason         string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	StaffUserId    string                 `protobuf:"bytes,4,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RefundBookingRequest) Reset() {
+	*x = RefundBookingRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefundBookingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefundBookingRequest) ProtoMessage() {}
+
+func (x *RefundBookingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefundBookingRequest.ProtoReflect.Descriptor instead.
+func (*RefundBookingRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *RefundBookingRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *RefundBookingRequest) GetAmount() *Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *RefundBookingRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RefundBookingRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+func (x *RefundBookingRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type RefundBookingResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	RefundId string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	Refunded *Money                 `protobuf:"bytes,2,opt,name=refunded,proto3" json:"refunded,omitempty"`
+	// The customer's wallet after the refund.
+	WalletBalance *Money `protobuf:"bytes,3,opt,name=wallet_balance,json=walletBalance,proto3" json:"wallet_balance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefundBookingResponse) Reset() {
+	*x = RefundBookingResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefundBookingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefundBookingResponse) ProtoMessage() {}
+
+func (x *RefundBookingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefundBookingResponse.ProtoReflect.Descriptor instead.
+func (*RefundBookingResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *RefundBookingResponse) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *RefundBookingResponse) GetRefunded() *Money {
+	if x != nil {
+		return x.Refunded
+	}
+	return nil
+}
+
+func (x *RefundBookingResponse) GetWalletBalance() *Money {
+	if x != nil {
+		return x.WalletBalance
+	}
+	return nil
+}
+
+type GetBookingRefundsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookingIds    []string               `protobuf:"bytes,1,rep,name=booking_ids,json=bookingIds,proto3" json:"booking_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookingRefundsRequest) Reset() {
+	*x = GetBookingRefundsRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookingRefundsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookingRefundsRequest) ProtoMessage() {}
+
+func (x *GetBookingRefundsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookingRefundsRequest.ProtoReflect.Descriptor instead.
+func (*GetBookingRefundsRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GetBookingRefundsRequest) GetBookingIds() []string {
+	if x != nil {
+		return x.BookingIds
+	}
+	return nil
+}
+
+type GetBookingRefundsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Booking id to the refunded amount; bookings without a refund are left out.
+	Refunded      map[string]*Money `protobuf:"bytes,1,rep,name=refunded,proto3" json:"refunded,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookingRefundsResponse) Reset() {
+	*x = GetBookingRefundsResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookingRefundsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookingRefundsResponse) ProtoMessage() {}
+
+func (x *GetBookingRefundsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookingRefundsResponse.ProtoReflect.Descriptor instead.
+func (*GetBookingRefundsResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *GetBookingRefundsResponse) GetRefunded() map[string]*Money {
+	if x != nil {
+		return x.Refunded
+	}
+	return nil
+}
+
+type CommissionRule struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ServiceType ServiceType            `protobuf:"varint,2,opt,name=service_type,json=serviceType,proto3,enum=msr.payments.v1.ServiceType" json:"service_type,omitempty"`
+	// Empty applies to every vehicle type.
+	VehicleTypeCode string                 `protobuf:"bytes,3,opt,name=vehicle_type_code,json=vehicleTypeCode,proto3" json:"vehicle_type_code,omitempty"`
+	RateBps         int32                  `protobuf:"varint,4,opt,name=rate_bps,json=rateBps,proto3" json:"rate_bps,omitempty"`
+	EffectiveFrom   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=effective_from,json=effectiveFrom,proto3" json:"effective_from,omitempty"`
+	// Unset while open-ended.
+	EffectiveUntil *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=effective_until,json=effectiveUntil,proto3" json:"effective_until,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CommissionRule) Reset() {
+	*x = CommissionRule{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommissionRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommissionRule) ProtoMessage() {}
+
+func (x *CommissionRule) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommissionRule.ProtoReflect.Descriptor instead.
+func (*CommissionRule) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CommissionRule) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CommissionRule) GetServiceType() ServiceType {
+	if x != nil {
+		return x.ServiceType
+	}
+	return ServiceType_SERVICE_TYPE_UNSPECIFIED
+}
+
+func (x *CommissionRule) GetVehicleTypeCode() string {
+	if x != nil {
+		return x.VehicleTypeCode
+	}
+	return ""
+}
+
+func (x *CommissionRule) GetRateBps() int32 {
+	if x != nil {
+		return x.RateBps
+	}
+	return 0
+}
+
+func (x *CommissionRule) GetEffectiveFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EffectiveFrom
+	}
+	return nil
+}
+
+func (x *CommissionRule) GetEffectiveUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EffectiveUntil
+	}
+	return nil
+}
+
+type ListCommissionRulesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommissionRulesRequest) Reset() {
+	*x = ListCommissionRulesRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommissionRulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommissionRulesRequest) ProtoMessage() {}
+
+func (x *ListCommissionRulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommissionRulesRequest.ProtoReflect.Descriptor instead.
+func (*ListCommissionRulesRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{50}
+}
+
+type ListCommissionRulesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CommissionRule      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommissionRulesResponse) Reset() {
+	*x = ListCommissionRulesResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommissionRulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommissionRulesResponse) ProtoMessage() {}
+
+func (x *ListCommissionRulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommissionRulesResponse.ProtoReflect.Descriptor instead.
+func (*ListCommissionRulesResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ListCommissionRulesResponse) GetItems() []*CommissionRule {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ScheduleCommissionRuleRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ServiceType ServiceType            `protobuf:"varint,1,opt,name=service_type,json=serviceType,proto3,enum=msr.payments.v1.ServiceType" json:"service_type,omitempty"`
+	// Empty for every vehicle type.
+	VehicleTypeCode string `protobuf:"bytes,2,opt,name=vehicle_type_code,json=vehicleTypeCode,proto3" json:"vehicle_type_code,omitempty"`
+	RateBps         int32  `protobuf:"varint,3,opt,name=rate_bps,json=rateBps,proto3" json:"rate_bps,omitempty"`
+	// Must be in the future.
+	EffectiveFrom *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=effective_from,json=effectiveFrom,proto3" json:"effective_from,omitempty"`
+	StaffUserId   string                 `protobuf:"bytes,5,opt,name=staff_user_id,json=staffUserId,proto3" json:"staff_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScheduleCommissionRuleRequest) Reset() {
+	*x = ScheduleCommissionRuleRequest{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScheduleCommissionRuleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScheduleCommissionRuleRequest) ProtoMessage() {}
+
+func (x *ScheduleCommissionRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScheduleCommissionRuleRequest.ProtoReflect.Descriptor instead.
+func (*ScheduleCommissionRuleRequest) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ScheduleCommissionRuleRequest) GetServiceType() ServiceType {
+	if x != nil {
+		return x.ServiceType
+	}
+	return ServiceType_SERVICE_TYPE_UNSPECIFIED
+}
+
+func (x *ScheduleCommissionRuleRequest) GetVehicleTypeCode() string {
+	if x != nil {
+		return x.VehicleTypeCode
+	}
+	return ""
+}
+
+func (x *ScheduleCommissionRuleRequest) GetRateBps() int32 {
+	if x != nil {
+		return x.RateBps
+	}
+	return 0
+}
+
+func (x *ScheduleCommissionRuleRequest) GetEffectiveFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EffectiveFrom
+	}
+	return nil
+}
+
+func (x *ScheduleCommissionRuleRequest) GetStaffUserId() string {
+	if x != nil {
+		return x.StaffUserId
+	}
+	return ""
+}
+
+type ScheduleCommissionRuleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          *CommissionRule        `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScheduleCommissionRuleResponse) Reset() {
+	*x = ScheduleCommissionRuleResponse{}
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScheduleCommissionRuleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScheduleCommissionRuleResponse) ProtoMessage() {}
+
+func (x *ScheduleCommissionRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_msr_payments_v1_payments_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScheduleCommissionRuleResponse.ProtoReflect.Descriptor instead.
+func (*ScheduleCommissionRuleResponse) Descriptor() ([]byte, []int) {
+	return file_msr_payments_v1_payments_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *ScheduleCommissionRuleResponse) GetRule() *CommissionRule {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
 var File_msr_payments_v1_payments_proto protoreflect.FileDescriptor
 
 const file_msr_payments_v1_payments_proto_rawDesc = "" +
@@ -2893,7 +4111,91 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\x06amount\x18\x02 \x01(\v2\x16.msr.payments.v1.MoneyR\x06amount\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"H\n" +
 	"\x15RequestPayoutResponse\x12/\n" +
-	"\x06payout\x18\x01 \x01(\v2\x17.msr.payments.v1.PayoutR\x06payout*a\n" +
+	"\x06payout\x18\x01 \x01(\v2\x17.msr.payments.v1.PayoutR\x06payout\"\xb5\x03\n" +
+	"\vStaffPayout\x12/\n" +
+	"\x06payout\x18\x01 \x01(\v2\x17.msr.payments.v1.PayoutR\x06payout\x12$\n" +
+	"\x0edriver_user_id\x18\x02 \x01(\tR\fdriverUserId\x128\n" +
+	"\aaccount\x18\x03 \x01(\v2\x1e.msr.payments.v1.PayoutAccountR\aaccount\x122\n" +
+	"\x13approved_by_user_id\x18\x04 \x01(\tH\x00R\x10approvedByUserId\x88\x01\x01\x12:\n" +
+	"\x17second_approver_user_id\x18\x05 \x01(\tH\x01R\x14secondApproverUserId\x88\x01\x01\x122\n" +
+	"\x15needs_second_approver\x18\x06 \x01(\bR\x13needsSecondApprover\x12*\n" +
+	"\x0ebank_reference\x18\a \x01(\tH\x02R\rbankReference\x88\x01\x01B\x16\n" +
+	"\x14_approved_by_user_idB\x1a\n" +
+	"\x18_second_approver_user_idB\x11\n" +
+	"\x0f_bank_reference\"}\n" +
+	"\x16ListPayoutQueueRequest\x125\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x1d.msr.payments.v1.PayoutStatusR\x06status\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"n\n" +
+	"\x17ListPayoutQueueResponse\x122\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.msr.payments.v1.StaffPayoutR\x05items\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"W\n" +
+	"\x14ApprovePayoutRequest\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\"\n" +
+	"\rstaff_user_id\x18\x02 \x01(\tR\vstaffUserId\"M\n" +
+	"\x15ApprovePayoutResponse\x124\n" +
+	"\x06payout\x18\x01 \x01(\v2\x1c.msr.payments.v1.StaffPayoutR\x06payout\"X\n" +
+	"\x15MarkPayoutSentRequest\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\"\n" +
+	"\rstaff_user_id\x18\x02 \x01(\tR\vstaffUserId\"N\n" +
+	"\x16MarkPayoutSentResponse\x124\n" +
+	"\x06payout\x18\x01 \x01(\v2\x1c.msr.payments.v1.StaffPayoutR\x06payout\"\x7f\n" +
+	"\x15MarkPayoutPaidRequest\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\"\n" +
+	"\rstaff_user_id\x18\x02 \x01(\tR\vstaffUserId\x12%\n" +
+	"\x0ebank_reference\x18\x03 \x01(\tR\rbankReference\"N\n" +
+	"\x16MarkPayoutPaidResponse\x124\n" +
+	"\x06payout\x18\x01 \x01(\v2\x1c.msr.payments.v1.StaffPayoutR\x06payout\"r\n" +
+	"\x17MarkPayoutFailedRequest\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\"\n" +
+	"\rstaff_user_id\x18\x02 \x01(\tR\vstaffUserId\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"P\n" +
+	"\x18MarkPayoutFailedResponse\x124\n" +
+	"\x06payout\x18\x01 \x01(\v2\x1c.msr.payments.v1.StaffPayoutR\x06payout\"_\n" +
+	"\x1aVerifyPayoutAccountRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\"\n" +
+	"\rstaff_user_id\x18\x02 \x01(\tR\vstaffUserId\"W\n" +
+	"\x1bVerifyPayoutAccountResponse\x128\n" +
+	"\aaccount\x18\x01 \x01(\v2\x1e.msr.payments.v1.PayoutAccountR\aaccount\"\xca\x01\n" +
+	"\x14RefundBookingRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x12.\n" +
+	"\x06amount\x18\x02 \x01(\v2\x16.msr.payments.v1.MoneyR\x06amount\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\"\n" +
+	"\rstaff_user_id\x18\x04 \x01(\tR\vstaffUserId\x12'\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"\xa7\x01\n" +
+	"\x15RefundBookingResponse\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x122\n" +
+	"\brefunded\x18\x02 \x01(\v2\x16.msr.payments.v1.MoneyR\brefunded\x12=\n" +
+	"\x0ewallet_balance\x18\x03 \x01(\v2\x16.msr.payments.v1.MoneyR\rwalletBalance\";\n" +
+	"\x18GetBookingRefundsRequest\x12\x1f\n" +
+	"\vbooking_ids\x18\x01 \x03(\tR\n" +
+	"bookingIds\"\xc6\x01\n" +
+	"\x19GetBookingRefundsResponse\x12T\n" +
+	"\brefunded\x18\x01 \x03(\v28.msr.payments.v1.GetBookingRefundsResponse.RefundedEntryR\brefunded\x1aS\n" +
+	"\rRefundedEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
+	"\x05value\x18\x02 \x01(\v2\x16.msr.payments.v1.MoneyR\x05value:\x028\x01\"\xb0\x02\n" +
+	"\x0eCommissionRule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12?\n" +
+	"\fservice_type\x18\x02 \x01(\x0e2\x1c.msr.payments.v1.ServiceTypeR\vserviceType\x12*\n" +
+	"\x11vehicle_type_code\x18\x03 \x01(\tR\x0fvehicleTypeCode\x12\x19\n" +
+	"\brate_bps\x18\x04 \x01(\x05R\arateBps\x12A\n" +
+	"\x0eeffective_from\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\reffectiveFrom\x12C\n" +
+	"\x0feffective_until\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0eeffectiveUntil\"\x1c\n" +
+	"\x1aListCommissionRulesRequest\"T\n" +
+	"\x1bListCommissionRulesResponse\x125\n" +
+	"\x05items\x18\x01 \x03(\v2\x1f.msr.payments.v1.CommissionRuleR\x05items\"\x8e\x02\n" +
+	"\x1dScheduleCommissionRuleRequest\x12?\n" +
+	"\fservice_type\x18\x01 \x01(\x0e2\x1c.msr.payments.v1.ServiceTypeR\vserviceType\x12*\n" +
+	"\x11vehicle_type_code\x18\x02 \x01(\tR\x0fvehicleTypeCode\x12\x19\n" +
+	"\brate_bps\x18\x03 \x01(\x05R\arateBps\x12A\n" +
+	"\x0eeffective_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\reffectiveFrom\x12\"\n" +
+	"\rstaff_user_id\x18\x05 \x01(\tR\vstaffUserId\"U\n" +
+	"\x1eScheduleCommissionRuleResponse\x123\n" +
+	"\x04rule\x18\x01 \x01(\v2\x1f.msr.payments.v1.CommissionRuleR\x04rule*a\n" +
 	"\fWalletStatus\x12\x1d\n" +
 	"\x19WALLET_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14WALLET_STATUS_ACTIVE\x10\x01\x12\x18\n" +
@@ -2952,7 +4254,7 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\x12PAYOUT_STATUS_SENT\x10\x04\x12\x16\n" +
 	"\x12PAYOUT_STATUS_PAID\x10\x05\x12\x18\n" +
 	"\x14PAYOUT_STATUS_FAILED\x10\x06\x12\x1b\n" +
-	"\x17PAYOUT_STATUS_CANCELLED\x10\a2\xf5\b\n" +
+	"\x17PAYOUT_STATUS_CANCELLED\x10\a2\xa4\x11\n" +
 	"\x0fPaymentsService\x12W\n" +
 	"\tGetWallet\x12!.msr.payments.v1.GetWalletRequest\x1a\".msr.payments.v1.GetWalletResponse\"\x03\x90\x02\x01\x12~\n" +
 	"\x16ListWalletTransactions\x12..msr.payments.v1.ListWalletTransactionsRequest\x1a/.msr.payments.v1.ListWalletTransactionsResponse\"\x03\x90\x02\x01\x12X\n" +
@@ -2964,7 +4266,17 @@ const file_msr_payments_v1_payments_proto_rawDesc = "" +
 	"\x10GetPayoutAccount\x12(.msr.payments.v1.GetPayoutAccountRequest\x1a).msr.payments.v1.GetPayoutAccountResponse\"\x03\x90\x02\x01\x12l\n" +
 	"\x10SetPayoutAccount\x12(.msr.payments.v1.SetPayoutAccountRequest\x1a).msr.payments.v1.SetPayoutAccountResponse\"\x03\x90\x02\x02\x12]\n" +
 	"\vListPayouts\x12#.msr.payments.v1.ListPayoutsRequest\x1a$.msr.payments.v1.ListPayoutsResponse\"\x03\x90\x02\x01\x12^\n" +
-	"\rRequestPayout\x12%.msr.payments.v1.RequestPayoutRequest\x1a&.msr.payments.v1.RequestPayoutResponseBNZLgithub.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1;paymentsv1b\x06proto3"
+	"\rRequestPayout\x12%.msr.payments.v1.RequestPayoutRequest\x1a&.msr.payments.v1.RequestPayoutResponse\x12i\n" +
+	"\x0fListPayoutQueue\x12'.msr.payments.v1.ListPayoutQueueRequest\x1a(.msr.payments.v1.ListPayoutQueueResponse\"\x03\x90\x02\x01\x12^\n" +
+	"\rApprovePayout\x12%.msr.payments.v1.ApprovePayoutRequest\x1a&.msr.payments.v1.ApprovePayoutResponse\x12a\n" +
+	"\x0eMarkPayoutSent\x12&.msr.payments.v1.MarkPayoutSentRequest\x1a'.msr.payments.v1.MarkPayoutSentResponse\x12a\n" +
+	"\x0eMarkPayoutPaid\x12&.msr.payments.v1.MarkPayoutPaidRequest\x1a'.msr.payments.v1.MarkPayoutPaidResponse\x12g\n" +
+	"\x10MarkPayoutFailed\x12(.msr.payments.v1.MarkPayoutFailedRequest\x1a).msr.payments.v1.MarkPayoutFailedResponse\x12p\n" +
+	"\x13VerifyPayoutAccount\x12+.msr.payments.v1.VerifyPayoutAccountRequest\x1a,.msr.payments.v1.VerifyPayoutAccountResponse\x12^\n" +
+	"\rRefundBooking\x12%.msr.payments.v1.RefundBookingRequest\x1a&.msr.payments.v1.RefundBookingResponse\x12o\n" +
+	"\x11GetBookingRefunds\x12).msr.payments.v1.GetBookingRefundsRequest\x1a*.msr.payments.v1.GetBookingRefundsResponse\"\x03\x90\x02\x01\x12u\n" +
+	"\x13ListCommissionRules\x12+.msr.payments.v1.ListCommissionRulesRequest\x1a,.msr.payments.v1.ListCommissionRulesResponse\"\x03\x90\x02\x01\x12y\n" +
+	"\x16ScheduleCommissionRule\x12..msr.payments.v1.ScheduleCommissionRuleRequest\x1a/.msr.payments.v1.ScheduleCommissionRuleResponseBNZLgithub.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1;paymentsv1b\x06proto3"
 
 var (
 	file_msr_payments_v1_payments_proto_rawDescOnce sync.Once
@@ -2979,7 +4291,7 @@ func file_msr_payments_v1_payments_proto_rawDescGZIP() []byte {
 }
 
 var file_msr_payments_v1_payments_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_msr_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_msr_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_msr_payments_v1_payments_proto_goTypes = []any{
 	(WalletStatus)(0),                      // 0: msr.payments.v1.WalletStatus
 	(TransactionType)(0),                   // 1: msr.payments.v1.TransactionType
@@ -3024,7 +4336,30 @@ var file_msr_payments_v1_payments_proto_goTypes = []any{
 	(*ListPayoutsResponse)(nil),            // 40: msr.payments.v1.ListPayoutsResponse
 	(*RequestPayoutRequest)(nil),           // 41: msr.payments.v1.RequestPayoutRequest
 	(*RequestPayoutResponse)(nil),          // 42: msr.payments.v1.RequestPayoutResponse
-	(*timestamppb.Timestamp)(nil),          // 43: google.protobuf.Timestamp
+	(*StaffPayout)(nil),                    // 43: msr.payments.v1.StaffPayout
+	(*ListPayoutQueueRequest)(nil),         // 44: msr.payments.v1.ListPayoutQueueRequest
+	(*ListPayoutQueueResponse)(nil),        // 45: msr.payments.v1.ListPayoutQueueResponse
+	(*ApprovePayoutRequest)(nil),           // 46: msr.payments.v1.ApprovePayoutRequest
+	(*ApprovePayoutResponse)(nil),          // 47: msr.payments.v1.ApprovePayoutResponse
+	(*MarkPayoutSentRequest)(nil),          // 48: msr.payments.v1.MarkPayoutSentRequest
+	(*MarkPayoutSentResponse)(nil),         // 49: msr.payments.v1.MarkPayoutSentResponse
+	(*MarkPayoutPaidRequest)(nil),          // 50: msr.payments.v1.MarkPayoutPaidRequest
+	(*MarkPayoutPaidResponse)(nil),         // 51: msr.payments.v1.MarkPayoutPaidResponse
+	(*MarkPayoutFailedRequest)(nil),        // 52: msr.payments.v1.MarkPayoutFailedRequest
+	(*MarkPayoutFailedResponse)(nil),       // 53: msr.payments.v1.MarkPayoutFailedResponse
+	(*VerifyPayoutAccountRequest)(nil),     // 54: msr.payments.v1.VerifyPayoutAccountRequest
+	(*VerifyPayoutAccountResponse)(nil),    // 55: msr.payments.v1.VerifyPayoutAccountResponse
+	(*RefundBookingRequest)(nil),           // 56: msr.payments.v1.RefundBookingRequest
+	(*RefundBookingResponse)(nil),          // 57: msr.payments.v1.RefundBookingResponse
+	(*GetBookingRefundsRequest)(nil),       // 58: msr.payments.v1.GetBookingRefundsRequest
+	(*GetBookingRefundsResponse)(nil),      // 59: msr.payments.v1.GetBookingRefundsResponse
+	(*CommissionRule)(nil),                 // 60: msr.payments.v1.CommissionRule
+	(*ListCommissionRulesRequest)(nil),     // 61: msr.payments.v1.ListCommissionRulesRequest
+	(*ListCommissionRulesResponse)(nil),    // 62: msr.payments.v1.ListCommissionRulesResponse
+	(*ScheduleCommissionRuleRequest)(nil),  // 63: msr.payments.v1.ScheduleCommissionRuleRequest
+	(*ScheduleCommissionRuleResponse)(nil), // 64: msr.payments.v1.ScheduleCommissionRuleResponse
+	nil,                                    // 65: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
+	(*timestamppb.Timestamp)(nil),          // 66: google.protobuf.Timestamp
 }
 var file_msr_payments_v1_payments_proto_depIdxs = []int32{
 	13, // 0: msr.payments.v1.Error.fields:type_name -> msr.payments.v1.FieldViolation
@@ -3039,24 +4374,24 @@ var file_msr_payments_v1_payments_proto_depIdxs = []int32{
 	11, // 9: msr.payments.v1.WalletTransaction.amount:type_name -> msr.payments.v1.Money
 	11, // 10: msr.payments.v1.WalletTransaction.balance_after:type_name -> msr.payments.v1.Money
 	16, // 11: msr.payments.v1.WalletTransaction.reference:type_name -> msr.payments.v1.Reference
-	43, // 12: msr.payments.v1.WalletTransaction.occurred_at:type_name -> google.protobuf.Timestamp
+	66, // 12: msr.payments.v1.WalletTransaction.occurred_at:type_name -> google.protobuf.Timestamp
 	17, // 13: msr.payments.v1.ListWalletTransactionsResponse.items:type_name -> msr.payments.v1.WalletTransaction
 	4,  // 14: msr.payments.v1.TopUp.status:type_name -> msr.payments.v1.TopUpStatus
 	11, // 15: msr.payments.v1.TopUp.amount:type_name -> msr.payments.v1.Money
-	43, // 16: msr.payments.v1.TopUp.expires_at:type_name -> google.protobuf.Timestamp
-	43, // 17: msr.payments.v1.TopUp.created_at:type_name -> google.protobuf.Timestamp
+	66, // 16: msr.payments.v1.TopUp.expires_at:type_name -> google.protobuf.Timestamp
+	66, // 17: msr.payments.v1.TopUp.created_at:type_name -> google.protobuf.Timestamp
 	11, // 18: msr.payments.v1.CreateTopUpRequest.amount:type_name -> msr.payments.v1.Money
 	20, // 19: msr.payments.v1.CreateTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
 	20, // 20: msr.payments.v1.GetTopUpResponse.top_up:type_name -> msr.payments.v1.TopUp
 	11, // 21: msr.payments.v1.Ride.fare:type_name -> msr.payments.v1.Money
 	5,  // 22: msr.payments.v1.Ride.service_type:type_name -> msr.payments.v1.ServiceType
-	43, // 23: msr.payments.v1.Ride.earned_at:type_name -> google.protobuf.Timestamp
+	66, // 23: msr.payments.v1.Ride.earned_at:type_name -> google.protobuf.Timestamp
 	5,  // 24: msr.payments.v1.EarningItem.service_type:type_name -> msr.payments.v1.ServiceType
 	6,  // 25: msr.payments.v1.EarningItem.collection_method:type_name -> msr.payments.v1.CollectionMethod
 	11, // 26: msr.payments.v1.EarningItem.gross:type_name -> msr.payments.v1.Money
 	11, // 27: msr.payments.v1.EarningItem.commission:type_name -> msr.payments.v1.Money
 	11, // 28: msr.payments.v1.EarningItem.net:type_name -> msr.payments.v1.Money
-	43, // 29: msr.payments.v1.EarningItem.earned_at:type_name -> google.protobuf.Timestamp
+	66, // 29: msr.payments.v1.EarningItem.earned_at:type_name -> google.protobuf.Timestamp
 	25, // 30: msr.payments.v1.PayBookingFromWalletRequest.ride:type_name -> msr.payments.v1.Ride
 	11, // 31: msr.payments.v1.PayBookingFromWalletResponse.wallet_balance:type_name -> msr.payments.v1.Money
 	26, // 32: msr.payments.v1.PayBookingFromWalletResponse.earning:type_name -> msr.payments.v1.EarningItem
@@ -3070,44 +4405,85 @@ var file_msr_payments_v1_payments_proto_depIdxs = []int32{
 	11, // 40: msr.payments.v1.GetEarningsResponse.available_for_payout:type_name -> msr.payments.v1.Money
 	26, // 41: msr.payments.v1.GetEarningsResponse.items:type_name -> msr.payments.v1.EarningItem
 	8,  // 42: msr.payments.v1.PayoutAccount.status:type_name -> msr.payments.v1.PayoutAccountStatus
-	43, // 43: msr.payments.v1.PayoutAccount.payouts_allowed_after:type_name -> google.protobuf.Timestamp
+	66, // 43: msr.payments.v1.PayoutAccount.payouts_allowed_after:type_name -> google.protobuf.Timestamp
 	33, // 44: msr.payments.v1.GetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
 	33, // 45: msr.payments.v1.SetPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
 	9,  // 46: msr.payments.v1.Payout.kind:type_name -> msr.payments.v1.PayoutKind
 	11, // 47: msr.payments.v1.Payout.amount:type_name -> msr.payments.v1.Money
 	10, // 48: msr.payments.v1.Payout.status:type_name -> msr.payments.v1.PayoutStatus
-	43, // 49: msr.payments.v1.Payout.requested_at:type_name -> google.protobuf.Timestamp
-	43, // 50: msr.payments.v1.Payout.paid_at:type_name -> google.protobuf.Timestamp
+	66, // 49: msr.payments.v1.Payout.requested_at:type_name -> google.protobuf.Timestamp
+	66, // 50: msr.payments.v1.Payout.paid_at:type_name -> google.protobuf.Timestamp
 	38, // 51: msr.payments.v1.ListPayoutsResponse.items:type_name -> msr.payments.v1.Payout
 	11, // 52: msr.payments.v1.RequestPayoutRequest.amount:type_name -> msr.payments.v1.Money
 	38, // 53: msr.payments.v1.RequestPayoutResponse.payout:type_name -> msr.payments.v1.Payout
-	14, // 54: msr.payments.v1.PaymentsService.GetWallet:input_type -> msr.payments.v1.GetWalletRequest
-	18, // 55: msr.payments.v1.PaymentsService.ListWalletTransactions:input_type -> msr.payments.v1.ListWalletTransactionsRequest
-	21, // 56: msr.payments.v1.PaymentsService.CreateTopUp:input_type -> msr.payments.v1.CreateTopUpRequest
-	23, // 57: msr.payments.v1.PaymentsService.GetTopUp:input_type -> msr.payments.v1.GetTopUpRequest
-	27, // 58: msr.payments.v1.PaymentsService.PayBookingFromWallet:input_type -> msr.payments.v1.PayBookingFromWalletRequest
-	29, // 59: msr.payments.v1.PaymentsService.RecordCashPayment:input_type -> msr.payments.v1.RecordCashPaymentRequest
-	31, // 60: msr.payments.v1.PaymentsService.GetEarnings:input_type -> msr.payments.v1.GetEarningsRequest
-	34, // 61: msr.payments.v1.PaymentsService.GetPayoutAccount:input_type -> msr.payments.v1.GetPayoutAccountRequest
-	36, // 62: msr.payments.v1.PaymentsService.SetPayoutAccount:input_type -> msr.payments.v1.SetPayoutAccountRequest
-	39, // 63: msr.payments.v1.PaymentsService.ListPayouts:input_type -> msr.payments.v1.ListPayoutsRequest
-	41, // 64: msr.payments.v1.PaymentsService.RequestPayout:input_type -> msr.payments.v1.RequestPayoutRequest
-	15, // 65: msr.payments.v1.PaymentsService.GetWallet:output_type -> msr.payments.v1.GetWalletResponse
-	19, // 66: msr.payments.v1.PaymentsService.ListWalletTransactions:output_type -> msr.payments.v1.ListWalletTransactionsResponse
-	22, // 67: msr.payments.v1.PaymentsService.CreateTopUp:output_type -> msr.payments.v1.CreateTopUpResponse
-	24, // 68: msr.payments.v1.PaymentsService.GetTopUp:output_type -> msr.payments.v1.GetTopUpResponse
-	28, // 69: msr.payments.v1.PaymentsService.PayBookingFromWallet:output_type -> msr.payments.v1.PayBookingFromWalletResponse
-	30, // 70: msr.payments.v1.PaymentsService.RecordCashPayment:output_type -> msr.payments.v1.RecordCashPaymentResponse
-	32, // 71: msr.payments.v1.PaymentsService.GetEarnings:output_type -> msr.payments.v1.GetEarningsResponse
-	35, // 72: msr.payments.v1.PaymentsService.GetPayoutAccount:output_type -> msr.payments.v1.GetPayoutAccountResponse
-	37, // 73: msr.payments.v1.PaymentsService.SetPayoutAccount:output_type -> msr.payments.v1.SetPayoutAccountResponse
-	40, // 74: msr.payments.v1.PaymentsService.ListPayouts:output_type -> msr.payments.v1.ListPayoutsResponse
-	42, // 75: msr.payments.v1.PaymentsService.RequestPayout:output_type -> msr.payments.v1.RequestPayoutResponse
-	65, // [65:76] is the sub-list for method output_type
-	54, // [54:65] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	38, // 54: msr.payments.v1.StaffPayout.payout:type_name -> msr.payments.v1.Payout
+	33, // 55: msr.payments.v1.StaffPayout.account:type_name -> msr.payments.v1.PayoutAccount
+	10, // 56: msr.payments.v1.ListPayoutQueueRequest.status:type_name -> msr.payments.v1.PayoutStatus
+	43, // 57: msr.payments.v1.ListPayoutQueueResponse.items:type_name -> msr.payments.v1.StaffPayout
+	43, // 58: msr.payments.v1.ApprovePayoutResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43, // 59: msr.payments.v1.MarkPayoutSentResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43, // 60: msr.payments.v1.MarkPayoutPaidResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	43, // 61: msr.payments.v1.MarkPayoutFailedResponse.payout:type_name -> msr.payments.v1.StaffPayout
+	33, // 62: msr.payments.v1.VerifyPayoutAccountResponse.account:type_name -> msr.payments.v1.PayoutAccount
+	11, // 63: msr.payments.v1.RefundBookingRequest.amount:type_name -> msr.payments.v1.Money
+	11, // 64: msr.payments.v1.RefundBookingResponse.refunded:type_name -> msr.payments.v1.Money
+	11, // 65: msr.payments.v1.RefundBookingResponse.wallet_balance:type_name -> msr.payments.v1.Money
+	65, // 66: msr.payments.v1.GetBookingRefundsResponse.refunded:type_name -> msr.payments.v1.GetBookingRefundsResponse.RefundedEntry
+	5,  // 67: msr.payments.v1.CommissionRule.service_type:type_name -> msr.payments.v1.ServiceType
+	66, // 68: msr.payments.v1.CommissionRule.effective_from:type_name -> google.protobuf.Timestamp
+	66, // 69: msr.payments.v1.CommissionRule.effective_until:type_name -> google.protobuf.Timestamp
+	60, // 70: msr.payments.v1.ListCommissionRulesResponse.items:type_name -> msr.payments.v1.CommissionRule
+	5,  // 71: msr.payments.v1.ScheduleCommissionRuleRequest.service_type:type_name -> msr.payments.v1.ServiceType
+	66, // 72: msr.payments.v1.ScheduleCommissionRuleRequest.effective_from:type_name -> google.protobuf.Timestamp
+	60, // 73: msr.payments.v1.ScheduleCommissionRuleResponse.rule:type_name -> msr.payments.v1.CommissionRule
+	11, // 74: msr.payments.v1.GetBookingRefundsResponse.RefundedEntry.value:type_name -> msr.payments.v1.Money
+	14, // 75: msr.payments.v1.PaymentsService.GetWallet:input_type -> msr.payments.v1.GetWalletRequest
+	18, // 76: msr.payments.v1.PaymentsService.ListWalletTransactions:input_type -> msr.payments.v1.ListWalletTransactionsRequest
+	21, // 77: msr.payments.v1.PaymentsService.CreateTopUp:input_type -> msr.payments.v1.CreateTopUpRequest
+	23, // 78: msr.payments.v1.PaymentsService.GetTopUp:input_type -> msr.payments.v1.GetTopUpRequest
+	27, // 79: msr.payments.v1.PaymentsService.PayBookingFromWallet:input_type -> msr.payments.v1.PayBookingFromWalletRequest
+	29, // 80: msr.payments.v1.PaymentsService.RecordCashPayment:input_type -> msr.payments.v1.RecordCashPaymentRequest
+	31, // 81: msr.payments.v1.PaymentsService.GetEarnings:input_type -> msr.payments.v1.GetEarningsRequest
+	34, // 82: msr.payments.v1.PaymentsService.GetPayoutAccount:input_type -> msr.payments.v1.GetPayoutAccountRequest
+	36, // 83: msr.payments.v1.PaymentsService.SetPayoutAccount:input_type -> msr.payments.v1.SetPayoutAccountRequest
+	39, // 84: msr.payments.v1.PaymentsService.ListPayouts:input_type -> msr.payments.v1.ListPayoutsRequest
+	41, // 85: msr.payments.v1.PaymentsService.RequestPayout:input_type -> msr.payments.v1.RequestPayoutRequest
+	44, // 86: msr.payments.v1.PaymentsService.ListPayoutQueue:input_type -> msr.payments.v1.ListPayoutQueueRequest
+	46, // 87: msr.payments.v1.PaymentsService.ApprovePayout:input_type -> msr.payments.v1.ApprovePayoutRequest
+	48, // 88: msr.payments.v1.PaymentsService.MarkPayoutSent:input_type -> msr.payments.v1.MarkPayoutSentRequest
+	50, // 89: msr.payments.v1.PaymentsService.MarkPayoutPaid:input_type -> msr.payments.v1.MarkPayoutPaidRequest
+	52, // 90: msr.payments.v1.PaymentsService.MarkPayoutFailed:input_type -> msr.payments.v1.MarkPayoutFailedRequest
+	54, // 91: msr.payments.v1.PaymentsService.VerifyPayoutAccount:input_type -> msr.payments.v1.VerifyPayoutAccountRequest
+	56, // 92: msr.payments.v1.PaymentsService.RefundBooking:input_type -> msr.payments.v1.RefundBookingRequest
+	58, // 93: msr.payments.v1.PaymentsService.GetBookingRefunds:input_type -> msr.payments.v1.GetBookingRefundsRequest
+	61, // 94: msr.payments.v1.PaymentsService.ListCommissionRules:input_type -> msr.payments.v1.ListCommissionRulesRequest
+	63, // 95: msr.payments.v1.PaymentsService.ScheduleCommissionRule:input_type -> msr.payments.v1.ScheduleCommissionRuleRequest
+	15, // 96: msr.payments.v1.PaymentsService.GetWallet:output_type -> msr.payments.v1.GetWalletResponse
+	19, // 97: msr.payments.v1.PaymentsService.ListWalletTransactions:output_type -> msr.payments.v1.ListWalletTransactionsResponse
+	22, // 98: msr.payments.v1.PaymentsService.CreateTopUp:output_type -> msr.payments.v1.CreateTopUpResponse
+	24, // 99: msr.payments.v1.PaymentsService.GetTopUp:output_type -> msr.payments.v1.GetTopUpResponse
+	28, // 100: msr.payments.v1.PaymentsService.PayBookingFromWallet:output_type -> msr.payments.v1.PayBookingFromWalletResponse
+	30, // 101: msr.payments.v1.PaymentsService.RecordCashPayment:output_type -> msr.payments.v1.RecordCashPaymentResponse
+	32, // 102: msr.payments.v1.PaymentsService.GetEarnings:output_type -> msr.payments.v1.GetEarningsResponse
+	35, // 103: msr.payments.v1.PaymentsService.GetPayoutAccount:output_type -> msr.payments.v1.GetPayoutAccountResponse
+	37, // 104: msr.payments.v1.PaymentsService.SetPayoutAccount:output_type -> msr.payments.v1.SetPayoutAccountResponse
+	40, // 105: msr.payments.v1.PaymentsService.ListPayouts:output_type -> msr.payments.v1.ListPayoutsResponse
+	42, // 106: msr.payments.v1.PaymentsService.RequestPayout:output_type -> msr.payments.v1.RequestPayoutResponse
+	45, // 107: msr.payments.v1.PaymentsService.ListPayoutQueue:output_type -> msr.payments.v1.ListPayoutQueueResponse
+	47, // 108: msr.payments.v1.PaymentsService.ApprovePayout:output_type -> msr.payments.v1.ApprovePayoutResponse
+	49, // 109: msr.payments.v1.PaymentsService.MarkPayoutSent:output_type -> msr.payments.v1.MarkPayoutSentResponse
+	51, // 110: msr.payments.v1.PaymentsService.MarkPayoutPaid:output_type -> msr.payments.v1.MarkPayoutPaidResponse
+	53, // 111: msr.payments.v1.PaymentsService.MarkPayoutFailed:output_type -> msr.payments.v1.MarkPayoutFailedResponse
+	55, // 112: msr.payments.v1.PaymentsService.VerifyPayoutAccount:output_type -> msr.payments.v1.VerifyPayoutAccountResponse
+	57, // 113: msr.payments.v1.PaymentsService.RefundBooking:output_type -> msr.payments.v1.RefundBookingResponse
+	59, // 114: msr.payments.v1.PaymentsService.GetBookingRefunds:output_type -> msr.payments.v1.GetBookingRefundsResponse
+	62, // 115: msr.payments.v1.PaymentsService.ListCommissionRules:output_type -> msr.payments.v1.ListCommissionRulesResponse
+	64, // 116: msr.payments.v1.PaymentsService.ScheduleCommissionRule:output_type -> msr.payments.v1.ScheduleCommissionRuleResponse
+	96, // [96:117] is the sub-list for method output_type
+	75, // [75:96] is the sub-list for method input_type
+	75, // [75:75] is the sub-list for extension type_name
+	75, // [75:75] is the sub-list for extension extendee
+	0,  // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_msr_payments_v1_payments_proto_init() }
@@ -3117,13 +4493,14 @@ func file_msr_payments_v1_payments_proto_init() {
 	}
 	file_msr_payments_v1_payments_proto_msgTypes[9].OneofWrappers = []any{}
 	file_msr_payments_v1_payments_proto_msgTypes[27].OneofWrappers = []any{}
+	file_msr_payments_v1_payments_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_msr_payments_v1_payments_proto_rawDesc), len(file_msr_payments_v1_payments_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   32,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -78,6 +78,8 @@ type Phones interface {
 type Payments interface {
 	PayBookingFromWallet(context.Context, *connect.Request[pb.PayBookingFromWalletRequest]) (*connect.Response[pb.PayBookingFromWalletResponse], error)
 	RecordCashPayment(context.Context, *connect.Request[pb.RecordCashPaymentRequest]) (*connect.Response[pb.RecordCashPaymentResponse], error)
+	RefundBooking(context.Context, *connect.Request[pb.RefundBookingRequest]) (*connect.Response[pb.RefundBookingResponse], error)
+	GetBookingRefunds(context.Context, *connect.Request[pb.GetBookingRefundsRequest]) (*connect.Response[pb.GetBookingRefundsResponse], error)
 }
 
 // Deps are the other modules and services trips uses.

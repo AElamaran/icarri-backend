@@ -116,6 +116,10 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: admin users (profile, through identity's `StaffAccounts` / `Suspend` / `Reactivate`), trip
   and booking lookup, staff trip cancel and the SOS queue (trips). Every signed-in group runs
   identity `RequireActive`: the session must be open and the account not suspended.
-- Next: admin payouts, refunds and commission rules (needs Payments RPCs), reference data and audit
-  log; chat, profile extras (addresses, emergency contacts), background jobs (outbox relay into
-  activity, expiries, weekly payouts).
+- Done: admin finance: payouts (two approvers above Rs. 50,000; money moves at mark-sent through
+  `PAYOUT_CLEARING`), payout-account verification and commission rules (wallet → Payments RPCs), and
+  refunds to the wallet (trips → Payments; the platform bears them). Payments audits these in its own
+  `platform.audit_log`.
+- Next: admin reference data and audit log (merge both databases' audit logs); chat, profile extras
+  (addresses, emergency contacts), background jobs (outbox relay into activity, expiries, weekly
+  payouts).

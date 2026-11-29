@@ -27,8 +27,9 @@ type Repository struct {
 	rules    []rule
 	settle   map[string]uuid.UUID
 	earnings []earningRow
-	payouts  []repository.Payout
+	payouts  []*payoutRow
 	payAccts []*payAcct
+	refunds  []refundRow
 	Outbox   []Event
 	Now      func() time.Time
 }
@@ -61,8 +62,23 @@ type payAcct struct {
 
 type rule struct {
 	repository.Rule
-	service, vehicle string
+	service, vehicle string // vehicle "": every type
 	from             time.Time
+	until            *time.Time // nil: open-ended
+}
+
+type payoutRow struct {
+	repository.Payout
+	account       uuid.UUID
+	approvedBy    *uuid.UUID
+	second        *uuid.UUID
+	bankReference *string
+	ledger        *uuid.UUID
+}
+
+type refundRow struct {
+	repository.Refund
+	booking uuid.UUID
 }
 
 type earningRow struct {
@@ -344,7 +360,7 @@ func (r *Repository) CommissionRule(_ context.Context, service, vehicle string, 
 	var best *rule
 	for i := range r.rules {
 		c := &r.rules[i]
-		if c.service != service || at.Before(c.from) || (c.vehicle != "" && c.vehicle != vehicle) {
+		if c.service != service || at.Before(c.from) || (c.until != nil && !at.Before(*c.until)) || (c.vehicle != "" && c.vehicle != vehicle) {
 			continue
 		}
 		if best == nil || (c.vehicle != "" && best.vehicle == "") || (c.vehicle == best.vehicle && c.from.After(best.from)) {
@@ -433,7 +449,7 @@ func (r *Repository) SavePayoutAccount(_ context.Context, n repository.NewPayout
 		}
 	}
 	if keep == nil {
-		keep = &payAcct{PayoutAccount: repository.PayoutAccount{ID: uuid.New(), NumberBidx: n.NumberBidx}, driver: n.DriverID}
+		keep = &payAcct{PayoutAccount: repository.PayoutAccount{ID: uuid.New(), OwnerID: n.DriverID, NumberBidx: n.NumberBidx}, driver: n.DriverID}
 		r.payAccts = append(r.payAccts, keep)
 	}
 	keep.BankCode, keep.BranchCode, keep.Holder, keep.NumberHint = n.BankCode, n.BranchCode, n.Holder, n.NumberHint
@@ -458,7 +474,7 @@ func (r *Repository) PayoutByKey(_ context.Context, key string) (repository.Payo
 	defer r.mu.Unlock()
 	for _, p := range r.payouts {
 		if p.IdempotencyKey == key {
-			return p, nil
+			return p.Payout, nil
 		}
 	}
 	return repository.Payout{}, repository.ErrNotFound
@@ -474,7 +490,7 @@ func (r *Repository) CreatePayout(_ context.Context, n repository.NewPayout) (re
 	}
 	p := repository.Payout{ID: uuid.New(), Ref: n.Ref, DriverID: n.DriverID, Kind: "EARLY", Amount: n.Amount, Status: "REQUESTED",
 		IdempotencyKey: n.IdempotencyKey, RequestedAt: r.Now().Add(time.Duration(len(r.payouts)) * time.Microsecond)}
-	r.payouts = append(r.payouts, p)
+	r.payouts = append(r.payouts, &payoutRow{Payout: p, account: n.AccountID})
 	return p, nil
 }
 
@@ -502,7 +518,7 @@ func (r *Repository) Payouts(_ context.Context, driver uuid.UUID, after *reposit
 		if after != nil && !(p.RequestedAt.Before(after.CreatedAt) || (p.RequestedAt.Equal(after.CreatedAt) && p.ID.String() < after.ID.String())) {
 			continue
 		}
-		out = append(out, p)
+		out = append(out, p.Payout)
 	}
 	return out, nil
 }

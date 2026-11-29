@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/payments/internal/repository"
+	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 )
@@ -50,6 +51,8 @@ type Repository interface {
 	CreatePayout(ctx context.Context, n repository.NewPayout) (repository.Payout, error)
 	PayoutsInProgress(ctx context.Context, driverID uuid.UUID) (int64, error)
 	Payouts(ctx context.Context, driverID uuid.UUID, after *repository.PayoutCursor, limit int) ([]repository.Payout, error)
+
+	AdminRepository
 }
 
 // Cipher encrypts bank account numbers (platform/pii).
@@ -75,14 +78,17 @@ type Config struct {
 	TopUpTTL       time.Duration
 	MinPayout      int64
 	PayoutCoolDown time.Duration
+	// SecondApprovalAbove is the payout amount above which two different approvers are needed.
+	SecondApprovalAbove int64
 }
 
 // DefaultConfig is the spec's limits: top-ups of Rs. 100 to Rs. 50,000, a balance of up to
-// Rs. 100,000, payouts from Rs. 1,000, and a 48-hour cool-down after a bank account change.
+// Rs. 100,000, payouts from Rs. 1,000, a 48-hour cool-down after a bank account change, and two
+// approvers for payouts above Rs. 50,000.
 func DefaultConfig() Config {
 	return Config{
 		Currency: "LKR", MinTopUp: 10000, MaxTopUp: 5000000, MaxBalance: 10000000,
-		TopUpTTL: 10 * time.Minute, MinPayout: 100000, PayoutCoolDown: 48 * time.Hour,
+		TopUpTTL: 10 * time.Minute, MinPayout: 100000, PayoutCoolDown: 48 * time.Hour, SecondApprovalAbove: 5000000,
 	}
 }
 
@@ -93,12 +99,13 @@ type Service struct {
 	repo     Repository
 	cipher   Cipher
 	checkout Checkout
+	audit    audit.Recorder // staff actions, in the payments database
 	now      func() time.Time
 }
 
 // New returns the service.
-func New(cfg Config, tx db.Transactor, repo Repository, cipher Cipher, checkout Checkout) *Service {
-	return &Service{cfg: cfg, tx: tx, repo: repo, cipher: cipher, checkout: checkout, now: time.Now}
+func New(cfg Config, tx db.Transactor, repo Repository, cipher Cipher, checkout Checkout, rec audit.Recorder) *Service {
+	return &Service{cfg: cfg, tx: tx, repo: repo, cipher: cipher, checkout: checkout, audit: rec, now: time.Now}
 }
 
 // Money is an amount in cents with its currency.

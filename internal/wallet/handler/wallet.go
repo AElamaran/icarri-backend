@@ -38,6 +38,7 @@ func (h *Handler) Register(g httpx.Groups) {
 	g.Driver.PUT("/payout-account", h.setPayoutAccount)
 	g.Driver.GET("/payouts", h.payouts)
 	g.Driver.POST("/payouts", h.requestPayout, g.Idempotent)
+	h.registerAdmin(g)
 }
 
 func caller(c echo.Context) (uuid.UUID, error) {

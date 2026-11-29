@@ -125,3 +125,8 @@ commission rules, reference data and the audit log. Stage L.
 7. **Keep the SOS note?** The contract accepts a `note` with an SOS, but `trips.sos_alerts` has no
    column for it and the schema is frozen. Default: the note is accepted and not stored; support sees
    the alert, booking and location. Storing it needs a small migration (a `note` column).
+8. **Who bears a staff refund?** Default: the platform (the refund comes out of platform revenue and
+   the driver's earning stands). Alternative: claw back the driver's share from their next payout.
+9. **Phone search in admin URLs?** `GET /v1/admin/drivers?query=` and `/v1/admin/users?query=` take
+   an exact phone number in the query string. Our request log records only the route, but proxies
+   may log full URLs. Alternative: a POST search with the number in the body.

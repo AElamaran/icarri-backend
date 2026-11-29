@@ -12,6 +12,7 @@ import (
 
 	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/platform/db"
+	"github.com/icarri/icarri-backend/internal/platform/lktime"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	"github.com/icarri/icarri-backend/internal/platform/rpc"
 	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
@@ -69,6 +70,15 @@ func (p *payments) RecordCashPayment(_ context.Context, req *connect.Request[pb.
 	defer p.mu.Unlock()
 	p.cash = append(p.cash, req.Msg.Ride.BookingId)
 	return connect.NewResponse(&pb.RecordCashPaymentResponse{PaymentId: uuid.NewString()}), nil
+}
+
+// Refunds are tested end to end against the real Payments service (cmd/core-api).
+func (p *payments) RefundBooking(context.Context, *connect.Request[pb.RefundBookingRequest]) (*connect.Response[pb.RefundBookingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
+
+func (p *payments) GetBookingRefunds(context.Context, *connect.Request[pb.GetBookingRefundsRequest]) (*connect.Response[pb.GetBookingRefundsResponse], error) {
+	return connect.NewResponse(&pb.GetBookingRefundsResponse{}), nil
 }
 
 // ---------------------------------------------------------------- fixture
@@ -240,7 +250,7 @@ func TestSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	customer := uuid.New()
-	in := service.SearchInput{FromPlace: colombo, ToPlace: kandy, Date: tomorrow().In(time.UTC)}
+	in := service.SearchInput{FromPlace: colombo, ToPlace: kandy, Date: lktime.Today(tomorrow())} // the Sri Lanka calendar date
 	trips, next, err := f.svc.Search(ctx(), customer, in)
 	if err != nil || len(trips) != 1 || trips[0].ID != van.ID || next != "" || trips[0].Driver.DisplayName == "" {
 		t.Fatalf("search: %+v %v", trips, err)

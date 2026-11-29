@@ -21,11 +21,14 @@ func NewPaymentsClient(httpClient *http.Client, baseURL, token string) Payments 
 	return paymentsv1connect.NewPaymentsServiceClient(httpClient, baseURL, connect.WithInterceptors(rpc.ClientInterceptor(token)))
 }
 
+// Names gives people's full names (the profile module), for the finance screens.
+type Names = service.Names
+
 // Module is the wallet module: wiring only.
 type Module struct{ svc *service.Service }
 
-// New wires the module on a Payments client.
-func New(p Payments) *Module { return &Module{svc: service.New(p)} }
+// New wires the module on a Payments client; names may be nil where no admin route is used.
+func New(p Payments, names Names) *Module { return &Module{svc: service.New(p, names)} }
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }

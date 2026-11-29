@@ -7,12 +7,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/lktime"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	"github.com/icarri/icarri-backend/internal/platform/reqctx"
+	"github.com/icarri/icarri-backend/internal/platform/rpc"
+	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
 	"github.com/icarri/icarri-backend/internal/trips/internal/repository"
 )
 
@@ -40,10 +43,11 @@ type BookingQuery struct {
 	TripID     *uuid.UUID
 }
 
-// AdminBooking is a booking with its trip's reference.
+// AdminBooking is a booking with its trip's reference and what was refunded.
 type AdminBooking struct {
 	Booking
-	TripRef string
+	TripRef  string
+	Refunded *int64 // cents in the booking's currency; nil without a refund
 }
 
 // SOSAlert is an alert as stored.
@@ -170,11 +174,85 @@ func (s *Service) AdminBookings(ctx context.Context, q BookingQuery, limit int, 
 	if err != nil {
 		return nil, "", err
 	}
+	refunds, err := s.refunds(ctx, bookings)
+	if err != nil {
+		return nil, "", err
+	}
 	out := make([]AdminBooking, len(bookings))
 	for i, b := range bookings {
 		out[i] = AdminBooking{Booking: b, TripRef: trips[b.TripID].Ref}
+		if cents, ok := refunds[b.ID]; ok {
+			out[i].Refunded = &cents
+		}
 	}
 	return out, next, nil
+}
+
+// refunds asks Payments for the refunded amounts of the bookings marked REFUNDED (none: no call).
+func (s *Service) refunds(ctx context.Context, bookings []Booking) (map[uuid.UUID]int64, error) {
+	var ids []string
+	for _, b := range bookings {
+		if b.PaymentStatus == "REFUNDED" {
+			ids = append(ids, b.ID.String())
+		}
+	}
+	out := map[uuid.UUID]int64{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	res, err := s.deps.Payments.GetBookingRefunds(ctx, connect.NewRequest(&pb.GetBookingRefundsRequest{BookingIds: ids}))
+	if err != nil {
+		return nil, rpc.ToProblem(err)
+	}
+	for id, m := range res.Msg.Refunded {
+		if u, err := uuid.Parse(id); err == nil {
+			out[u] = m.AmountCents
+		}
+	}
+	return out, nil
+}
+
+// StaffRefund refunds a wallet-paid booking to the customer's wallet (ADM-10): Payments refunds
+// first, at most once and at most the amount paid, and its idempotency key makes a retry after a
+// failure here safe; then the booking is marked REFUNDED. Payments audits it with the money.
+func (s *Service) StaffRefund(ctx context.Context, bookingID uuid.UUID, amount int64, currency, reason, idempotencyKey string) (AdminBooking, error) {
+	me, err := staffID(ctx)
+	if err != nil {
+		return AdminBooking{}, err
+	}
+	b, err := s.repo.Booking(ctx, bookingID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return AdminBooking{}, problem.NotFound()
+	}
+	if err != nil {
+		return AdminBooking{}, err
+	}
+	if b.PaymentMethod != "WALLET" || !in(b.PaymentStatus, "PAID", "REFUNDED") {
+		return AdminBooking{}, problem.Conflict(problem.CodeConflict, "Only a booking paid from the wallet can be refunded to the wallet.")
+	}
+	res, err := s.deps.Payments.RefundBooking(ctx, connect.NewRequest(&pb.RefundBookingRequest{
+		BookingId: bookingID.String(), Amount: &pb.Money{AmountCents: amount, Currency: currency}, Reason: reason,
+		StaffUserId: me.String(), IdempotencyKey: idempotencyKey,
+	}))
+	if err != nil {
+		return AdminBooking{}, rpc.ToProblem(err)
+	}
+	err = s.tx.InTx(reqctx.WithReason(ctx, reason), func(ctx context.Context) error {
+		if err := s.repo.SetPayment(ctx, bookingID, "WALLET", "REFUNDED", b.PaymentIntentID); err != nil {
+			return err
+		}
+		return s.repo.Emit(ctx, "booking", bookingID, "booking.payment_refunded", map[string]any{
+			"booking_id": bookingID, "refund_id": res.Msg.RefundId, "amount_cents": res.Msg.Refunded.GetAmountCents(), "currency": currency,
+		})
+	})
+	if err != nil {
+		return AdminBooking{}, err
+	}
+	out, _, err := s.AdminBookings(ctx, BookingQuery{Ref: b.Ref}, 1, "")
+	if err != nil || len(out) == 0 {
+		return AdminBooking{}, err
+	}
+	return out[0], nil
 }
 
 var sosStatuses = []string{"OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"}

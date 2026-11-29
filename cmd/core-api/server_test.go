@@ -90,7 +90,6 @@ func newApp(t *testing.T) *app {
 	// The real Payments service on an in-memory ledger, reached over HTTP with the generated
 	// client, so every call crosses the proto contract and the service credential.
 	pay := paymentstest.Start(t, cipher)
-	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token))
 	profRepo := profiletest.NewRepository()
 	profMod := profile.NewWithRepository(profRepo, profile.Deps{
 		Accounts: idMod, Vehicles: fleetMod, Cipher: cipher, Uploads: files,
@@ -98,6 +97,7 @@ func newApp(t *testing.T) *app {
 	})
 	idMod.UseMe(profMod.Me)
 	fleetMod.UseNames(profMod)
+	walletMod := wallet.New(wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), profMod)
 	tripsRepo := tripstest.NewRepository()
 	tripsMod := trips.NewWithRepository(trips.DefaultConfig(), tripsRepo, trips.Deps{
 		Vehicles: fleetMod, People: profMod, Phones: idMod, Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token),
