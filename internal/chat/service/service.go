@@ -49,6 +49,7 @@ type Repository interface {
 	MarkRead(ctx context.Context, conversationID, userID uuid.UUID, upTo int64) (bool, error)
 	CloseDue(ctx context.Context, now time.Time, limit int) (int64, error)
 	PurgeMessages(ctx context.Context, before time.Time, limit int) (int64, error)
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 }
 
 // Bookings is what chat needs from the trips module.
@@ -375,4 +376,9 @@ func (s *Service) CloseDue(ctx context.Context) error {
 		_, err := s.repo.PurgeMessages(ctx, now.Add(-KeepMessages), 1000)
 		return err
 	})
+}
+
+// Anonymise removes the text of every message the user sent.
+func (s *Service) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.Anonymise(ctx, userID) })
 }

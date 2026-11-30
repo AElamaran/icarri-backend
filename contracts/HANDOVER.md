@@ -129,6 +129,9 @@ developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the
   | `PAYMENT_RECEIVED` | driver | from, to, date, amount_cents, currency, name | VIEW |
   | `NO_DRIVER_FOUND` | customer | from, to | none |
 
+  A person whose account was deleted and anonymised appears as **Anonymous** wherever their name
+  was shown (passengers, chat). Weekly payouts appear in the driver's payouts with `kind: WEEKLY`.
+
   `title_key` is `activity.` plus the type in lower case. `date` is a Sri Lanka date
   (`2026-09-03`); format `amount_cents` as money yourself. RATE is a shortcut: check the booking's
   `allowed_actions` before showing the rating screen.

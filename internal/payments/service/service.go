@@ -41,6 +41,9 @@ type Repository interface {
 
 	CommissionRule(ctx context.Context, serviceType, vehicleType string, at time.Time) (repository.Rule, error)
 	OpenSettlement(ctx context.Context, driverID uuid.UUID, start, end time.Time) (uuid.UUID, error)
+	DueSettlements(ctx context.Context, today time.Time, limit int) ([]repository.Settlement, error)
+	LockSettlement(ctx context.Context, id uuid.UUID) (repository.Settlement, error)
+	SetSettlementStatus(ctx context.Context, id uuid.UUID, status string) error
 	AddEarning(ctx context.Context, n repository.NewEarning) (repository.Earning, error)
 	EarningByBooking(ctx context.Context, bookingID uuid.UUID) (repository.Earning, error)
 	Earnings(ctx context.Context, driverID uuid.UUID, from, to time.Time) ([]repository.Earning, error)

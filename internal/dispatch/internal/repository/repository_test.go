@@ -203,3 +203,30 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 		t.Fatalf("searching requests: %v %v", searching, err)
 	}
 }
+
+// TestAnonymiseRequestsAgainstPostgres: the places of a deleted customer's requests are blurred.
+func TestAnonymiseRequestsAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	customer := uuid.New()
+	var id uuid.UUID
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		id, err = repo.CreateRequest(ctx, repository.NewRequest{Ref: "RQ-ANON0001", CustomerID: customer, VehicleType: "CAR", Passengers: 1,
+			Pickup:   repository.Place{Label: "12 Flower Road", Point: repository.Point{Lat: 6.912345, Lng: 79.861234}},
+			Dropoff:  repository.Place{Label: "Negombo", Point: repository.Point{Lat: 7.208312, Lng: 79.835812}},
+			Currency: "LKR", PaymentMethod: "CASH", RadiusM: 5000, ExpiresAt: time.Now().Add(10 * time.Minute), IdempotencyKey: "anon-1"})
+		if err != nil {
+			return err
+		}
+		return repo.Anonymise(ctx, customer)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Request(ctx, id)
+	if err != nil || r.Pickup.Label != "Removed" || r.Dropoff.Label != "Removed" || r.Pickup.Lat != 6.91 || r.Pickup.Lng != 79.86 {
+		t.Fatalf("blurred: %+v %v", r, err)
+	}
+}

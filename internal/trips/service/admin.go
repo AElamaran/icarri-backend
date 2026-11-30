@@ -31,6 +31,7 @@ type AdminRepository interface {
 	ResolveSOS(ctx context.Context, id uuid.UUID, outcome, notes string, staff uuid.UUID) error
 
 	UnpaidBookings(ctx context.Context, customerID uuid.UUID) (int, error)
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 	AdminPlaces(ctx context.Context, query *string, after int32, limit int) ([]repository.AdminPlace, error)
 	AdminPlace(ctx context.Context, id int32) (repository.AdminPlace, error)
 	PlaceAncestors(ctx context.Context, id int32) ([]int32, error)
@@ -519,4 +520,9 @@ func (s *Service) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string
 		return "You have a ride that isn't paid for yet. Pay for it first.", nil
 	}
 	return "", nil
+}
+
+// Anonymise removes the name on the user's card and the places on their bookings.
+func (s *Service) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.Anonymise(ctx, userID) })
 }

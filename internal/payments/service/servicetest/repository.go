@@ -26,6 +26,7 @@ type Repository struct {
 	events   map[string]*string // provider/key → processing error
 	rules    []rule
 	settle   map[string]uuid.UUID
+	weeks    map[uuid.UUID]*repository.Settlement
 	earnings []earningRow
 	payouts  []*payoutRow
 	payAccts []*payAcct
@@ -382,7 +383,65 @@ func (r *Repository) OpenSettlement(_ context.Context, driver uuid.UUID, start, 
 	}
 	id := uuid.New()
 	r.settle[k] = id
+	if r.weeks == nil {
+		r.weeks = map[uuid.UUID]*repository.Settlement{}
+	}
+	r.weeks[id] = &repository.Settlement{ID: id, DriverID: driver, PeriodStart: start, PeriodEnd: start.AddDate(0, 0, 7), Status: "OPEN"}
 	return id, nil
+}
+
+func (r *Repository) DueSettlements(_ context.Context, today time.Time, limit int) ([]repository.Settlement, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []repository.Settlement
+	for _, s := range r.weeks {
+		if s.Status == "OPEN" && !s.PeriodEnd.After(today) && len(out) < limit {
+			out = append(out, *s)
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) LockSettlement(_ context.Context, id uuid.UUID) (repository.Settlement, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s, ok := r.weeks[id]; ok {
+		return *s, nil
+	}
+	return repository.Settlement{}, repository.ErrNotFound
+}
+
+func (r *Repository) SetSettlementStatus(_ context.Context, id uuid.UUID, status string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s, ok := r.weeks[id]; ok {
+		s.Status = status
+	}
+	return nil
+}
+
+// EndWeeks moves every open settlement into the past, as if the week had ended (tests).
+func (r *Repository) EndWeeks() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range r.weeks {
+		if s.Status == "OPEN" {
+			s.PeriodStart, s.PeriodEnd = s.PeriodStart.AddDate(0, 0, -7), s.PeriodEnd.AddDate(0, 0, -7)
+		}
+	}
+}
+
+// SettlementStatuses returns the driver's settlement statuses (tests).
+func (r *Repository) SettlementStatuses(driver uuid.UUID) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for _, s := range r.weeks {
+		if s.DriverID == driver {
+			out = append(out, s.Status)
+		}
+	}
+	return out
 }
 
 func (r *Repository) AddEarning(_ context.Context, n repository.NewEarning) (repository.Earning, error) {
@@ -483,12 +542,16 @@ func (r *Repository) PayoutByKey(_ context.Context, key string) (repository.Payo
 func (r *Repository) CreatePayout(_ context.Context, n repository.NewPayout) (repository.Payout, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	kind := "EARLY"
+	if n.SettlementID != nil {
+		kind = "WEEKLY"
+	}
 	for _, p := range r.payouts {
 		if p.IdempotencyKey == n.IdempotencyKey {
 			return repository.Payout{}, repository.ErrDuplicate
 		}
 	}
-	p := repository.Payout{ID: uuid.New(), Ref: n.Ref, DriverID: n.DriverID, Kind: "EARLY", Amount: n.Amount, Status: "REQUESTED",
+	p := repository.Payout{ID: uuid.New(), Ref: n.Ref, DriverID: n.DriverID, Kind: kind, Amount: n.Amount, Status: "REQUESTED",
 		IdempotencyKey: n.IdempotencyKey, RequestedAt: r.Now().Add(time.Duration(len(r.payouts)) * time.Microsecond)}
 	r.payouts = append(r.payouts, &payoutRow{Payout: p, account: n.AccountID})
 	return p, nil

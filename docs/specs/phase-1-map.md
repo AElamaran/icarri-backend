@@ -132,4 +132,12 @@ commission rules, reference data and the audit log. Stage L.
    may log full URLs. Alternative: a POST search with the number in the body.
 10. **Deleting an account that holds money?** A wallet balance or earnings not yet paid out don't
     block a deletion request today. Alternative: refuse until they are paid out, or pay them out as
-    part of anonymising.
+    part of anonymising. Today the payout account and ledger are kept as financial records.
+11. **Personal data in the change log?** `platform.change_log` keeps old and new values of changed
+    rows for 2 years, masking only `*_enc`, `*_bidx`, hashes and tokens. Names, address text, hints
+    and message-free fields of anonymised users stay there, and the app role can't change that table.
+    Proposal (a migration): mask `*_hint` and named personal columns in `platform.redact`, and add a
+    `SECURITY DEFINER` function the anonymise job calls to blank an anonymised user's rows in the log.
+12. **What is kept after anonymising?** Driver and vehicle documents (KYC files and numbers) and the
+    bank account stay, as records of who was paid. Alternative: delete the files and numbers once
+    every payout is settled, after a legal retention period.

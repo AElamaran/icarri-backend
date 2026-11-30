@@ -283,3 +283,14 @@ func (r *Repository) Status(conversationID uuid.UUID) (string, *time.Time) {
 	}
 	return "", nil
 }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i, m := range r.messages {
+		if m.SenderID != nil && *m.SenderID == userID && !m.Redacted {
+			r.messages[i].Body, r.messages[i].Redacted = "This message was removed.", true
+		}
+	}
+	return nil
+}

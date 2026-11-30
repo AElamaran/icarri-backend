@@ -107,22 +107,24 @@ func (r *Repository) PayoutByKey(ctx context.Context, key string) (Payout, error
 	return scanPayout(db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+payoutColumns+` FROM payments.payouts WHERE idempotency_key = $1`, key))
 }
 
-// NewPayout is an early payout request.
+// NewPayout is a payout request: EARLY, or WEEKLY for a settlement.
 type NewPayout struct {
 	Ref            string
 	DriverID       uuid.UUID
 	AccountID      uuid.UUID
 	Amount         int64
 	IdempotencyKey string
+	SettlementID   *uuid.UUID // set for the weekly payout of that week
 }
 
-// CreatePayout stores an early payout request (REQUESTED). ErrDuplicate when the key was used.
+// CreatePayout stores a payout request (REQUESTED). ErrDuplicate when the key was used, or the
+// week already has a payout.
 func (r *Repository) CreatePayout(ctx context.Context, n NewPayout) (Payout, error) {
 	p, err := scanPayout(db.Q(ctx, r.pool).QueryRow(ctx, `
-		INSERT INTO payments.payouts (payout_ref, driver_user_id, payout_account_id, kind, amount_cents, idempotency_key)
-		VALUES ($1, $2, $3, 'EARLY', $4, $5)
-		RETURNING `+payoutColumns, n.Ref, n.DriverID, n.AccountID, n.Amount, n.IdempotencyKey))
-	if c, ok := db.ConstraintError(err, db.CodeUniqueViolation); ok && c == "payouts_idempotency_key_key" {
+		INSERT INTO payments.payouts (payout_ref, driver_user_id, payout_account_id, kind, amount_cents, idempotency_key, settlement_id)
+		VALUES ($1, $2, $3, CASE WHEN $6::uuid IS NULL THEN 'EARLY' ELSE 'WEEKLY' END, $4, $5, $6)
+		RETURNING `+payoutColumns, n.Ref, n.DriverID, n.AccountID, n.Amount, n.IdempotencyKey, n.SettlementID))
+	if c, ok := db.ConstraintError(err, db.CodeUniqueViolation); ok && (c == "payouts_idempotency_key_key" || c == "payouts_one_per_settlement_key") {
 		return Payout{}, ErrDuplicate
 	}
 	return p, err

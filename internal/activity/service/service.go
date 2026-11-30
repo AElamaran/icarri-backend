@@ -28,6 +28,7 @@ import (
 type Repository interface {
 	Items(ctx context.Context, userID uuid.UUID, after *repository.Cursor, limit int) ([]repository.Item, error)
 	AddItem(ctx context.Context, userID, sourceEventID uuid.UUID, it repository.Item) error
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 }
 
 // Profiles is what Home needs from the profile module.

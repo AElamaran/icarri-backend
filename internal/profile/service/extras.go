@@ -16,6 +16,7 @@ import (
 
 // ExtrasRepository is the storage saved addresses and emergency contacts need.
 type ExtrasRepository interface {
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 	LockProfile(ctx context.Context, userID uuid.UUID) error
 	Addresses(ctx context.Context, userID uuid.UUID) ([]repository.Address, error)
 	Address(ctx context.Context, userID, id uuid.UUID) (repository.Address, error)
@@ -251,4 +252,9 @@ func (x *Extras) DeleteContact(ctx context.Context, userID, id uuid.UUID) error 
 		}
 		return err
 	})
+}
+
+// Anonymise removes the user's names, photo, saved addresses and emergency contacts.
+func (e *Extras) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return e.tx.InTx(ctx, func(ctx context.Context) error { return e.repo.Anonymise(ctx, userID) })
 }

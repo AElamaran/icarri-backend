@@ -261,3 +261,21 @@ func (r *Repository) UnpaidBookings(ctx context.Context, customerID uuid.UUID) (
 		 WHERE customer_user_id = $1 AND status = 'COMPLETED' AND payment_status IN ('PENDING', 'FAILED')`, customerID).Scan(&n)
 	return n, err
 }
+
+// Anonymise removes the name and photo on the user's card and the places and reasons on their
+// bookings; the bookings themselves stay (financial records).
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	q := db.Q(ctx, r.pool)
+	if _, err := q.Exec(ctx, `
+		UPDATE trips.user_cards SET display_name = 'Anonymous', avatar_object_key = NULL WHERE user_id = $1`, userID); err != nil {
+		return err
+	}
+	_, err := q.Exec(ctx, `
+		UPDATE trips.bookings
+		   SET pickup_label = NULL, pickup_point = NULL, dropoff_label = NULL, dropoff_point = NULL,
+		       cancel_reason = CASE WHEN cancelled_by = 'CUSTOMER' THEN NULL ELSE cancel_reason END
+		 WHERE customer_user_id = $1
+		   AND (pickup_label IS NOT NULL OR pickup_point IS NOT NULL OR dropoff_label IS NOT NULL OR dropoff_point IS NOT NULL
+		        OR (cancelled_by = 'CUSTOMER' AND cancel_reason IS NOT NULL))`, userID)
+	return err
+}

@@ -203,3 +203,14 @@ func (r *Repository) DeleteContact(_ context.Context, userID, id uuid.UUID) (boo
 	}
 	return false, nil
 }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.Profiles[userID]; ok {
+		r.Profiles[userID] = repository.Names{FullName: "Anonymous"}
+	}
+	delete(r.ex().addresses, userID)
+	delete(r.ex().contacts, userID)
+	return nil
+}

@@ -26,6 +26,7 @@ type Server struct {
 	URL   string
 	Repo  *servicetest.Repository // the ledger, for arranging state finance or staff would set
 	Audit *audit.Memory           // staff actions the service recorded
+	Mod   *payments.Module        // the service itself, for running its jobs
 	srv   *httptest.Server
 	last  url.Values // the last notification sent
 }
@@ -39,6 +40,7 @@ func Start(t testing.TB, cipher payments.Cipher) *Server {
 		Config: payments.DefaultConfig(), Cipher: cipher, ServiceToken: Token,
 		PublicURL: "http://payments.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Audit: s.Audit,
 	})
+	s.Mod = mod
 	s.srv = httptest.NewServer(mod.Handler())
 	t.Cleanup(s.srv.Close)
 	s.URL = s.srv.URL

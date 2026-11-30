@@ -208,3 +208,19 @@ func (r *Repository) DeleteContact(ctx context.Context, userID, id uuid.UUID) (b
 		 WHERE id = (SELECT id FROM profile.emergency_contacts WHERE user_id = $1 ORDER BY created_at, id LIMIT 1)`, userID)
 	return true, err
 }
+
+// Anonymise removes the user's name, photo, saved addresses and emergency contacts. Driver
+// documents stay (KYC records; see the background-jobs spec).
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	q := db.Q(ctx, r.pool)
+	if _, err := q.Exec(ctx, `
+		UPDATE profile.user_profiles SET full_name = 'Anonymous', preferred_name = NULL, avatar_object_key = NULL
+		 WHERE user_id = $1`, userID); err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `DELETE FROM profile.saved_addresses WHERE user_id = $1`, userID); err != nil {
+		return err
+	}
+	_, err := q.Exec(ctx, `DELETE FROM profile.emergency_contacts WHERE user_id = $1`, userID)
+	return err
+}

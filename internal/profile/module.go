@@ -225,3 +225,9 @@ func (m *Module) RequireComplete() echo.MiddlewareFunc {
 		}
 	}
 }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.extras.Anonymise(ctx, userID)
+}

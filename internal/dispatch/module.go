@@ -94,3 +94,9 @@ func (m *Module) RequestFacts(ctx context.Context, id uuid.UUID) (RequestFacts, 
 
 // Sweep is the dispatch.sweep job: stale shifts close and searching requests move on without a poll.
 func (m *Module) Sweep(ctx context.Context) error { return m.svc.Sweep(ctx) }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Anonymise(ctx, userID)
+}

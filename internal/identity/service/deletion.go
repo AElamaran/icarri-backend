@@ -26,16 +26,20 @@ type DeletionRepository interface {
 	RevokeUserSessions(ctx context.Context, userID uuid.UUID, reason string) error
 	CreateDeletionRequest(ctx context.Context, userID uuid.UUID, dueAt time.Time) error
 	CurrentLegalVersions(ctx context.Context) ([]repository.LegalVersion, error)
+	DueDeletions(ctx context.Context, now time.Time, limit int) ([]repository.DueDeletion, error)
+	AnonymiseUser(ctx context.Context, userID uuid.UUID) error
+	CompleteDeletion(ctx context.Context, requestID uuid.UUID) error
 }
 
 // Deletion handles PDPA account deletion requests (PROF-09) and the legal documents in force.
 type Deletion struct {
-	tx       db.Transactor
-	repo     DeletionRepository
-	audit    audit.Recorder
-	grace    time.Duration
-	blockers []DeletionBlocker
-	now      func() time.Time
+	tx          db.Transactor
+	repo        DeletionRepository
+	audit       audit.Recorder
+	grace       time.Duration
+	blockers    []DeletionBlocker
+	anonymisers []Anonymiser
+	now         func() time.Time
 }
 
 // DefaultDeletionGrace is how long a deletion waits for the user to change their mind.

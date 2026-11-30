@@ -132,7 +132,8 @@ func newApp(t *testing.T) *app {
 	tripsRepo.Events, dispatchRepo.Events = events, events
 	relay := outbox.NewRelay(db.NoTx{}, events, log, activityMod.Projector())
 	runner := jobs.New(log, &jobs.MemoryLocks{})
-	runner.Add(coreJobs(relay, dispatchMod, chatMod, func(context.Context) error { return nil })...)
+	idMod.UseAnonymisers(profMod, tripsMod, dispatchMod, chatMod, reviewsMod, activityMod)
+	runner.Add(coreJobs(relay, idMod, dispatchMod, chatMod, func(context.Context) error { return nil })...)
 
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(),
 		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission, active: idMod.RequireActive()},

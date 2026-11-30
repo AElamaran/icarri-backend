@@ -136,3 +136,45 @@ func (r *Repository) Earnings(ctx context.Context, driverID uuid.UUID, from, to 
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Earning, error) { return scanEarning(r) })
 }
+
+// Settlement is a driver's week (Monday to the next Monday, exclusive).
+type Settlement struct {
+	ID          uuid.UUID
+	DriverID    uuid.UUID
+	PeriodStart time.Time // dates, midnight UTC
+	PeriodEnd   time.Time
+	Status      string // OPEN, CALCULATED, PAYOUT_CREATED, INVOICED, CLOSED
+}
+
+const settlementColumns = `id, driver_user_id, period_start, period_end, status`
+
+// DueSettlements returns open settlements of weeks that ended on or before the date, oldest first.
+func (r *Repository) DueSettlements(ctx context.Context, today time.Time, limit int) ([]Settlement, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `SELECT `+settlementColumns+` FROM payments.settlements
+		 WHERE status = 'OPEN' AND period_end <= $1::date ORDER BY period_start, id LIMIT $2`, today, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Settlement, error) {
+		var s Settlement
+		return s, row.Scan(&s.ID, &s.DriverID, &s.PeriodStart, &s.PeriodEnd, &s.Status)
+	})
+}
+
+// LockSettlement returns a settlement locked for update, or ErrNotFound.
+func (r *Repository) LockSettlement(ctx context.Context, id uuid.UUID) (Settlement, error) {
+	var s Settlement
+	err := db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+settlementColumns+` FROM payments.settlements WHERE id = $1 FOR UPDATE`, id).
+		Scan(&s.ID, &s.DriverID, &s.PeriodStart, &s.PeriodEnd, &s.Status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Settlement{}, ErrNotFound
+	}
+	return s, err
+}
+
+// SetSettlementStatus moves a settlement on and records when it was calculated.
+func (r *Repository) SetSettlementStatus(ctx context.Context, id uuid.UUID, status string) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE payments.settlements SET status = $2, calculated_at = coalesce(calculated_at, now()) WHERE id = $1`, id, status)
+	return err
+}

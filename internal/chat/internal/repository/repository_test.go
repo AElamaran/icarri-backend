@@ -162,3 +162,32 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestAnonymiseMessagesAgainstPostgres: a deleted user's messages lose their text.
+func TestAnonymiseMessagesAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	customer, driver := uuid.New(), uuid.New()
+	var id uuid.UUID
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if id, err = repo.Open(ctx, "BOOKING", uuid.New(), []repository.Member{{UserID: customer, Role: "CUSTOMER"}, {UserID: driver, Role: "DRIVER"}}); err != nil {
+			return err
+		}
+		if _, err = repo.AddMessage(ctx, repository.NewMessage{ConversationID: id, SenderID: customer, Body: "I'm at 12 Flower Road.", ClientMessageID: uuid.New()}); err != nil {
+			return err
+		}
+		if _, err = repo.AddMessage(ctx, repository.NewMessage{ConversationID: id, SenderID: driver, Body: "On my way.", ClientMessageID: uuid.New()}); err != nil {
+			return err
+		}
+		return repo.Anonymise(ctx, customer)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := repo.Messages(ctx, id, repository.Page{Limit: 10})
+	if err != nil || len(msgs) != 2 || msgs[1].Body != "This message was removed." || !msgs[1].Redacted || msgs[0].Body != "On my way." {
+		t.Fatalf("messages: %+v %v", msgs, err)
+	}
+}

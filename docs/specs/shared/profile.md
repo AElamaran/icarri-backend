@@ -1,8 +1,8 @@
 # PROF: Profile, addresses, emergency contacts, account
 
 - **Status:** Built (identity and profile modules): profile and name completion, driver application,
-  saved addresses, emergency contacts, account deletion requests. Anonymising accounts after the
-  grace period comes with background jobs.
+  saved addresses, emergency contacts, account deletion requests, and anonymising accounts after
+  the grace period (the `identity.anonymise` job, [JOBS](background-jobs.md)).
 - **Area:** shared
 - **Prototype screens:** Profile (header, Account switch, Settings, Log Out)
 - **Modules:** profile, identity

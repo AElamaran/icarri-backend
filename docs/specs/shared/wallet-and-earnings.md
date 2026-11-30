@@ -2,7 +2,8 @@
 
 - **Status:** Built in part. Wallet, top-ups (fake card provider), paying for bookings, earnings,
   payout account, early payout requests and finance approval (PAY-09, through the admin API) are
-  served. The weekly payout job comes with background jobs.
+  served, and the `payouts.weekly` job ([JOBS](background-jobs.md)) turns each ended week into a
+  payout request for finance.
 - **Area:** shared (wallet), customer (paying), driver (earnings)
 - **Prototype screens:** Profile → Wallet & Payments; Payment; Driver Earnings
 - **Modules:** payments (Payments service, own database), called by the Core API

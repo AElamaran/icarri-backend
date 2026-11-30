@@ -86,6 +86,15 @@ type DeletionBlocker = service.DeletionBlocker
 // identity, so they are linked later.
 func (m *Module) UseDeletionBlockers(b ...DeletionBlocker) { m.deletion.UseBlockers(b...) }
 
+// Anonymiser is a module that holds personal data and removes it when an account is anonymised.
+type Anonymiser = service.Anonymiser
+
+// UseAnonymisers sets the modules that hold personal data; they depend on identity.
+func (m *Module) UseAnonymisers(a ...Anonymiser) { m.deletion.UseAnonymisers(a...) }
+
+// AnonymiseDue is the identity.anonymise job: accounts past their deletion grace are anonymised.
+func (m *Module) AnonymiseDue(ctx context.Context) error { return m.deletion.AnonymiseDue(ctx) }
+
 // Names gives people's full names (the profile module).
 type Names = service.Names
 

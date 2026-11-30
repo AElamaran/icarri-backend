@@ -24,6 +24,7 @@ type Repository interface {
 	Rating(ctx context.Context, bookingID, raterID uuid.UUID) (repository.Rating, error)
 	Average(ctx context.Context, rateeID uuid.UUID, role string) (*float64, int, error)
 	Emit(ctx context.Context, aggregateType string, aggregateID uuid.UUID, eventType string, payload any) error
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 }
 
 // Bookings is what reviews needs from the trips module.
@@ -123,4 +124,9 @@ func (s *Service) MyRating(ctx context.Context, bookingID, raterID uuid.UUID) (*
 		return nil, err
 	}
 	return &trips.Rating{ID: r.ID, Stars: r.Stars, Comment: r.Comment, CreatedAt: r.CreatedAt}, nil
+}
+
+// Anonymise removes the comments the user wrote; the stars stay.
+func (s *Service) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.Anonymise(ctx, userID) })
 }

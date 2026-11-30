@@ -278,3 +278,11 @@ func (r *Repository) PurgeMessages(ctx context.Context, before time.Time, limit 
 		DELETE FROM chat.messages WHERE id IN (SELECT id FROM chat.messages WHERE created_at < $1 ORDER BY id LIMIT $2)`, before, limit)
 	return tag.RowsAffected(), err
 }
+
+// Anonymise removes the text of every message the user sent.
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE chat.messages SET body = 'This message was removed.', redacted_at = now(), redaction_reason = 'ACCOUNT_DELETED'
+		 WHERE sender_user_id = $1 AND redacted_at IS NULL`, userID)
+	return err
+}

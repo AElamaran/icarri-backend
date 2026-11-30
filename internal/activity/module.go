@@ -1,6 +1,9 @@
 package activity
 
 import (
+	"context"
+
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/icarri/icarri-backend/internal/activity/handler"
@@ -34,3 +37,9 @@ func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
 
 // Projector is the outbox consumer that builds Recent Activity from events.
 func (m *Module) Projector() outbox.Consumer { return m.svc.Projector() }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Anonymise(ctx, userID)
+}

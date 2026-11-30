@@ -74,3 +74,9 @@ func (r *Repository) AddItem(ctx context.Context, userID, sourceEventID uuid.UUI
 		userID, sourceEventID, it.Type, it.TitleKey, params, it.SubjectType, it.SubjectID, it.Action, it.OccurredAt)
 	return err
 }
+
+// Anonymise deletes the user's Recent Activity (derived data).
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `DELETE FROM activity.feed_items WHERE user_id = $1`, userID)
+	return err
+}

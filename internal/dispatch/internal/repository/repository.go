@@ -452,3 +452,17 @@ func (r *Repository) Emit(ctx context.Context, aggregateType string, aggregateID
 		VALUES ('dispatch', $1, $2, $3, $4, $5)`, aggregateType, aggregateID, eventType, aggregateID.String(), raw)
 	return err
 }
+
+// Anonymise blurs the places of the user's ride requests: the names go and the points are
+// rounded to about a kilometre; the requests stay.
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE dispatch.ride_requests
+		   SET pickup_label = 'Removed', dropoff_label = 'Removed', cancel_reason = NULL,
+		       pickup_point = ST_SetSRID(ST_MakePoint(round(ST_X(pickup_point::geometry)::numeric, 2)::float8,
+		                                              round(ST_Y(pickup_point::geometry)::numeric, 2)::float8), 4326)::geography,
+		       dropoff_point = ST_SetSRID(ST_MakePoint(round(ST_X(dropoff_point::geometry)::numeric, 2)::float8,
+		                                               round(ST_Y(dropoff_point::geometry)::numeric, 2)::float8), 4326)::geography
+		 WHERE customer_user_id = $1 AND pickup_label <> 'Removed'`, userID)
+	return err
+}

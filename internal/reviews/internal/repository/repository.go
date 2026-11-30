@@ -90,3 +90,10 @@ func (r *Repository) Emit(ctx context.Context, aggregateType string, aggregateID
 		VALUES ('reviews', $1, $2, $3, $4, $5)`, aggregateType, aggregateID, eventType, aggregateID.String(), raw)
 	return err
 }
+
+// Anonymise removes the comments the user wrote; the stars stay, so averages don't change.
+func (r *Repository) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE reviews.ratings SET comment = NULL WHERE rater_user_id = $1 AND comment IS NOT NULL`, userID)
+	return err
+}

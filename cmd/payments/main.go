@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/labstack/echo/v4"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/config"
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
+	"github.com/icarri/icarri-backend/internal/platform/jobs"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 )
@@ -71,6 +73,19 @@ func run() error {
 
 	e := newServer(log, []httpx.Check{{Name: "database", Fn: pool.Ping}}, mod.Handler())
 	srv := httpx.Server(cfg.HTTPAddr, e)
+
+	// Background jobs (ADR 0008): one instance at a time runs each, under an advisory lock.
+	runner := jobs.New(log, jobs.PGLocks{Pool: pool})
+	runner.Add(jobs.Job{Name: "payouts.weekly", Every: time.Hour, Run: mod.WeeklyPayouts})
+	if cfg.JobsEnabled {
+		jobsCtx, stopJobs := context.WithCancel(ctx)
+		wait := runner.Start(jobsCtx)
+		defer func() { // on any return: stop the jobs and let runs in flight finish before the pool closes
+			stopJobs()
+			wait()
+		}()
+		log.Info("background jobs started", "jobs", runner.Names())
+	}
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("payments listening", "addr", cfg.HTTPAddr, "env", cfg.Env)

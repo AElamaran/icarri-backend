@@ -1,6 +1,7 @@
 package payments
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -73,3 +74,7 @@ func (m *Module) Handler() http.Handler {
 	m.checkout.Routes(mux)
 	return mux
 }
+
+// WeeklyPayouts is the payouts.weekly job: each ended week becomes a payout request for finance,
+// or its money carries over.
+func (m *Module) WeeklyPayouts(ctx context.Context) error { return m.svc.WeeklyPayouts(ctx) }

@@ -44,6 +44,7 @@ type Repository interface {
 	SearchingNear(ctx context.Context, at repository.Point, limit int) ([]uuid.UUID, error)
 	SearchingRequest(ctx context.Context, customerID uuid.UUID) (repository.Request, error)
 	SearchingRequests(ctx context.Context, limit int) ([]uuid.UUID, error)
+	Anonymise(ctx context.Context, userID uuid.UUID) error
 	EndRequest(ctx context.Context, id uuid.UUID, to string, accepted *repository.Accepted, reason *string) error
 
 	Offers(ctx context.Context, requestID uuid.UUID) ([]repository.Offer, error)

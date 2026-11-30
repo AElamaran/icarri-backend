@@ -71,3 +71,10 @@ func (r *Repository) AddItem(_ context.Context, userID, sourceEventID uuid.UUID,
 	r.items[userID] = append(r.items[userID], it)
 	return nil
 }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.items, userID)
+	return nil
+}

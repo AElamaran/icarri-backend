@@ -45,3 +45,9 @@ func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
 func (m *Module) MyRating(ctx context.Context, bookingID, raterID uuid.UUID) (*trips.Rating, error) {
 	return m.svc.MyRating(ctx, bookingID, raterID)
 }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Anonymise(ctx, userID)
+}

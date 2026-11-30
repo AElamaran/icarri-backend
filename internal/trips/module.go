@@ -162,3 +162,9 @@ func (m *Module) BookingFacts(ctx context.Context, bookingID uuid.UUID) (Booking
 func (m *Module) TripFacts(ctx context.Context, tripID uuid.UUID) (TripFacts, error) {
 	return m.svc.TripFacts(ctx, tripID)
 }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Anonymise(ctx, userID)
+}

@@ -159,3 +159,8 @@ func containsID(ids []uuid.UUID, id uuid.UUID) bool {
 	}
 	return false
 }
+
+// Anonymise deletes the user's Recent Activity (derived data).
+func (s *Service) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return s.repo.Anonymise(ctx, userID)
+}

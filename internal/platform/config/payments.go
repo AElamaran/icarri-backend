@@ -20,6 +20,7 @@ type Payments struct {
 	ServiceToken string // the credential the Core API presents
 	CardProvider string // fake (PayHere comes later)
 	Crypto       Crypto // bank account numbers
+	JobsEnabled  bool   // run background jobs (weekly payouts) in this instance (ADR 0008)
 }
 
 // IsProductionLike is true for staging and production.
@@ -38,6 +39,9 @@ func LoadPayments(getenv func(string) string) (Payments, error) {
 		CardProvider:    r.str("CARD_PROVIDER", "fake"),
 	}
 	c.LogLevel = r.level("LOG_LEVEL", slog.LevelInfo)
+	jobsOn := r.str("JOBS_ENABLED", "true")
+	r.check(jobsOn == "true" || jobsOn == "false", "JOBS_ENABLED must be true or false")
+	c.JobsEnabled = jobsOn == "true"
 	c.ServiceToken = r.serviceToken(c.Env)
 	c.Crypto = r.crypto()
 

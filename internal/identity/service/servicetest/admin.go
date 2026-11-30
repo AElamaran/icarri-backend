@@ -88,15 +88,16 @@ func (m *Repository) SessionState(_ context.Context, userID, sessionID uuid.UUID
 
 // DeletionRequest is a recorded account deletion request (tests read them).
 type DeletionRequest struct {
+	ID     uuid.UUID
 	UserID uuid.UUID
 	DueAt  time.Time
-	Status string // RECEIVED, or REJECTED once the user signed in again
+	Status string // RECEIVED; REJECTED once the user signed in again; COMPLETED once anonymised
 }
 
 func (m *Repository) CreateDeletionRequest(_ context.Context, userID uuid.UUID, dueAt time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.Deletions = append(m.Deletions, DeletionRequest{UserID: userID, DueAt: dueAt, Status: "RECEIVED"})
+	m.Deletions = append(m.Deletions, DeletionRequest{ID: uuid.New(), UserID: userID, DueAt: dueAt, Status: "RECEIVED"})
 	return nil
 }
 
@@ -109,4 +110,54 @@ func (m *Repository) CancelDeletionRequests(_ context.Context, userID uuid.UUID)
 		}
 	}
 	return nil
+}
+
+func (m *Repository) DueDeletions(_ context.Context, now time.Time, limit int) ([]repository.DueDeletion, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []repository.DueDeletion
+	for _, d := range m.Deletions {
+		if u, ok := m.Users[d.UserID]; ok && d.Status == "RECEIVED" && !d.DueAt.After(now) && u.Status == "PENDING_DELETION" && len(out) < limit {
+			out = append(out, repository.DueDeletion{RequestID: d.ID, UserID: d.UserID})
+		}
+	}
+	return out, nil
+}
+
+func (m *Repository) AnonymiseUser(_ context.Context, userID uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.Users[userID]
+	if !ok || u.Status != "PENDING_DELETION" {
+		return repository.ErrStale
+	}
+	for k, id := range m.ByPhone {
+		if id == userID {
+			delete(m.ByPhone, k)
+		}
+	}
+	u.Status, u.PhoneEnc, u.PhoneHint, u.EmailHint, u.LastLogin = "ANONYMISED", nil, "", nil, nil
+	return nil
+}
+
+func (m *Repository) CompleteDeletion(_ context.Context, requestID uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.Deletions {
+		if m.Deletions[i].ID == requestID {
+			m.Deletions[i].Status = "COMPLETED"
+		}
+	}
+	return nil
+}
+
+// AgeDeletions moves every open deletion request's due time into the past (tests).
+func (m *Repository) AgeDeletions() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.Deletions {
+		if m.Deletions[i].Status == "RECEIVED" {
+			m.Deletions[i].DueAt = time.Now().Add(-time.Minute)
+		}
+	}
 }

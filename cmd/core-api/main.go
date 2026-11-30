@@ -148,7 +148,9 @@ func run() error {
 	events := outbox.NewPGStore(pool)
 	relay := outbox.NewRelay(db.Pool{Pool: pool}, events, log, activityMod.Projector())
 	runner := jobs.New(log, jobs.PGLocks{Pool: pool})
-	runner.Add(coreJobs(relay, dispatchMod, chatMod, func(ctx context.Context) error {
+	// Anonymising a deleted account removes their personal data from every module that holds it.
+	identityMod.UseAnonymisers(profileMod, tripsMod, dispatchMod, chatMod, reviewsMod, activityMod)
+	runner.Add(coreJobs(relay, identityMod, dispatchMod, chatMod, func(ctx context.Context) error {
 		now := time.Now()
 		if _, err := events.Purge(ctx, now, 1000); err != nil {
 			return err

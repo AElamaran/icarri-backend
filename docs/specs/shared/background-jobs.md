@@ -1,10 +1,12 @@
 # JOBS: Background jobs
 
-- **Status:** Built in part. Built: the runner, the outbox relay with the activity projector, the
-  dispatch sweep, chat closing and purges. Next step: weekly payouts and anonymising deleted accounts.
+- **Status:** Built: the runner, the outbox relay with the activity projector, the dispatch sweep,
+  chat closing, purges, weekly payouts and anonymising deleted accounts. Open: questions 11 and 12
+  in the [Phase 1 map](../phase-1-map.md) (personal data in the change log; KYC and bank detail retention).
 - **Area:** platform (Core API and Payments)
 - **Prototype screens:** Home → Recent Activity; no screens of their own
-- **Modules:** platform (jobs, outbox), activity, dispatch, chat; next: payments, identity, profile
+- **Modules:** platform (jobs, outbox), activity, dispatch, chat, payments, identity (with profile,
+  trips, dispatch, chat, reviews and activity for anonymising)
 
 ## Goal
 
@@ -19,8 +21,8 @@ See [ADR 0008](../../adr/0008-background-jobs-in-process-with-advisory-locks.md)
 | `dispatch.sweep` | 5 s | Refreshes searching ride requests (expire offers, offer the next drivers, end after 10 minutes); closes shifts silent for 3 minutes |
 | `chat.close` | 1 min | Closes conversations past `closes_at`; deletes messages older than 180 days |
 | `platform.purge` (core) | 1 h | Deletes published outbox rows older than 7 days, processed events older than 14 days, expired idempotency keys |
-| `payouts.weekly` (payments) | next step | Mondays: a payout request for each driver with enough available earnings |
-| `identity.anonymise` | next step | Anonymises accounts 30 days after a deletion request |
+| `payouts.weekly` (payments) | 1 h | Settles each week that has ended (from Monday 00:00 Sri Lanka time): a `WEEKLY` payout request, or the money carries over |
+| `identity.anonymise` | 10 min | Anonymises accounts whose 30-day deletion grace has passed |
 
 ## Rules
 
@@ -51,6 +53,27 @@ See [ADR 0008](../../adr/0008-background-jobs-in-process-with-advisory-locks.md)
   `amount_cents`, `currency`, `passengers`. Other events (posted, boarding, departed, ratings,
   payouts) add no items yet.
 - Every run uses the SYSTEM actor, so history rows and the change log show it.
+- **Weekly payouts:** each driver's week is a settlement, kept up to date as earnings come in. Once
+  the week has ended it is settled once. When the available amount (earnings − cash commission owed
+  − payouts in progress) is at least the minimum payout (Rs. 1,000) and the bank account is verified
+  and past its 48-hour cool-down, a `WEEKLY` payout request for the whole available amount is created
+  (`PAYOUT_CREATED`); finance approves, sends and pays it exactly like an early payout, with two
+  approvers above Rs. 50,000, and money moves only when it is sent. Otherwise the week is
+  `CALCULATED` and the money stays available for next week or an early payout
+  (`settlement.carried_over` with the reason). A week is never paid twice (one payout per
+  settlement in the database). A driver with no earnings in the week that ended has no settlement
+  for it, so money left from earlier weeks waits for an early request or a later week.
+- **Anonymising:** 30 days after a deletion request, unless the user signed in again, the account
+  becomes `ANONYMISED`: phone and email (with their hints and blind indexes) are cleared, so the
+  number can sign up afresh as a new account; device models go. Then each module removes what it
+  holds: profile (name becomes "Anonymous", photo, saved addresses, emergency contacts), trips (the
+  name on their card, pickup and drop-off on their bookings, their cancel reasons), dispatch (ride
+  request places renamed "Removed" and rounded to about 1 km), chat (the text of their messages),
+  reviews (their comments; stars stay), activity (their feed). All in one transaction, audited as
+  `account.anonymise`. Kept, as business and financial records: bookings, trips, fares, ledger and
+  payouts, ratings' stars, SOS alerts, driver and vehicle documents, the payout account (questions 10
+  and 12). If another module still holds the account up (it shouldn't, since a pending account
+  can't book), it stays pending and the job reports it.
 
 ## Acceptance criteria
 
@@ -62,14 +85,22 @@ See [ADR 0008](../../adr/0008-background-jobs-in-process-with-advisory-locks.md)
 - **JOB-06** Given an open conversation past `closes_at`, when `chat.close` runs, then it is `CLOSED` with `closed_at`.
 - **JOB-07** Given a completed trip, when the relay runs, then each completed passenger has `RIDE_COMPLETED` with action RATE and the driver has `TRIP_COMPLETED` with `passengers`.
 - **JOB-08** Given `JOBS_ENABLED=false`, then the program serves requests and runs no jobs.
+- **JOB-09** Given a driver with Rs. 8,500 available and a verified account, when their week has ended and `payouts.weekly` runs (twice), then there is one `WEEKLY` payout request of Rs. 8,500 in the finance queue and the week is `PAYOUT_CREATED`; mid-week nothing happens.
+- **JOB-10** Given a driver without a ready bank account, when their week is settled, then no payout is made, the week is `CALCULATED` and the money stays available.
+- **JOB-11** Given a deletion request 30 days old, when `identity.anonymise` runs, then the account is `ANONYMISED`, its name, addresses, contacts, messages and comments are gone, the booking and fare remain, and the phone number can sign up as a new account.
+- **JOB-12** Given a user who signed in again during the grace period, then the job leaves the account alone.
 
 ## Data
 
 `platform.outbox_events`, `platform.processed_events`, `platform.idempotency_keys`,
 `activity.feed_items`, `dispatch.ride_requests`, `dispatch.ride_request_offers`,
-`dispatch.driver_shifts`, `chat.conversations`, `chat.messages`. No schema change.
+`dispatch.driver_shifts`, `chat.conversations`, `chat.messages`, `payments.settlements`,
+`payments.payouts`, `identity.users`, `identity.devices`, `identity.data_subject_requests`, and the
+tables anonymising touches. No schema change.
 
 ## Out of scope
 
-Pub/Sub, the Notifications service, Payments events in Recent Activity (payouts, top-ups: they need
-the Payments outbox to reach the Core API), rating items.
+Pub/Sub, the Notifications service, relaying the Payments outbox (no consumer yet; payouts and
+top-ups in Recent Activity need it to reach the Core API), rating items, removing other users'
+activity lines that name an anonymised person (they are derived and could be rebuilt), and cleaning
+`platform.change_log` (question 11).

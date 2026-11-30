@@ -149,3 +149,61 @@ func TestDeletionRequestsAgainstPostgres(t *testing.T) {
 		t.Fatalf("user: %s", st)
 	}
 }
+
+// TestAnonymiseAgainstPostgres: a due deletion request is found, the account loses its sign-in
+// identifiers within the table's constraints, and the request is completed.
+func TestAnonymiseAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	user := uuid.New()
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		if err := repo.CreateUser(ctx, repository.NewUser{ID: user, PhoneEnc: []byte{1}, PhoneBidx: []byte("bidx-anonymise"), PhoneHint: "+94 77 ••• 0802", Language: "en"}); err != nil {
+			return err
+		}
+		if err := repo.SetUserStatus(ctx, user, "ACTIVE", "PENDING_DELETION", nil); err != nil {
+			return err
+		}
+		return repo.CreateDeletionRequest(ctx, user, time.Now().Add(-time.Minute))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var request uuid.UUID
+	due, err := repo.DueDeletions(ctx, time.Now(), 1000)
+	for _, d := range due {
+		if d.UserID == user {
+			request = d.RequestID
+		}
+	}
+	if err != nil || request == uuid.Nil {
+		t.Fatalf("due: %+v %v", due, err)
+	}
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		if err := repo.AnonymiseUser(ctx, user); err != nil {
+			return err
+		}
+		return repo.CompleteDeletion(ctx, request)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	var hint *string
+	var bidx []byte
+	if err := pool.QueryRow(ctx, `SELECT status, phone_hint, phone_bidx FROM identity.users WHERE id = $1`, user).Scan(&status, &hint, &bidx); err != nil ||
+		status != "ANONYMISED" || hint != nil || bidx != nil {
+		t.Fatalf("user: %s %v %v %v", status, hint, bidx, err)
+	}
+	if err := tx.InTx(ctx, func(ctx context.Context) error { return repo.AnonymiseUser(ctx, user) }); !errors.Is(err, repository.ErrStale) {
+		t.Fatalf("twice: %v", err)
+	}
+	if after, _ := repo.DueDeletions(ctx, time.Now(), 1000); len(after) != len(due)-1 {
+		t.Fatalf("still due: %+v", after)
+	}
+	// The number is free for a new account.
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		return repo.CreateUser(ctx, repository.NewUser{ID: uuid.New(), PhoneEnc: []byte{1}, PhoneBidx: []byte("bidx-anonymise"), PhoneHint: "+94 77 ••• 0802", Language: "en"})
+	}); err != nil {
+		t.Fatalf("sign up again: %v", err)
+	}
+}

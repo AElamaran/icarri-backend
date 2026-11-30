@@ -63,3 +63,14 @@ func (r *Repository) Average(_ context.Context, ratee uuid.UUID, role string) (*
 }
 
 func (r *Repository) Emit(context.Context, string, uuid.UUID, string, any) error { return nil }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := range r.ratings {
+		if r.ratings[i].RaterID == userID {
+			r.ratings[i].Comment = nil
+		}
+	}
+	return nil
+}

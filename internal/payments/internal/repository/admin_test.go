@@ -242,3 +242,66 @@ func pairOf(debit, credit uuid.UUID, cents int64) []repository.Entry {
 }
 
 func ptr(s string) *string { return &s }
+
+// TestWeeklySettlementAgainstPostgres: a past week is due, gets one WEEKLY payout and moves on.
+func TestWeeklySettlementAgainstPostgres(t *testing.T) {
+	pool := dbtest.Payments(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	in := func(fn func(ctx context.Context) error) error { return tx.InTx(ctx, fn) }
+	driver := uuid.New()
+	monday := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
+	var week uuid.UUID
+	var account repository.PayoutAccount
+	if err := in(func(ctx context.Context) error {
+		var err error
+		if week, err = repo.OpenSettlement(ctx, driver, monday, monday.AddDate(0, 0, 7)); err != nil {
+			return err
+		}
+		account, err = repo.SavePayoutAccount(ctx, repository.NewPayoutAccount{DriverID: driver, BankCode: "7010", BranchCode: "001", Holder: "N Perera",
+			NumberEnc: []byte("enc"), NumberBidx: []byte("bidx-weekly"), NumberHint: "••••7890", CoolDown: time.Hour})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	has := func(list []repository.Settlement) bool {
+		for _, s := range list {
+			if s.ID == week {
+				return true
+			}
+		}
+		return false
+	}
+	if due, err := repo.DueSettlements(ctx, monday.AddDate(0, 0, 6), 100000); err != nil || has(due) {
+		t.Fatalf("due before the week ends: %v", err)
+	}
+	due, err := repo.DueSettlements(ctx, monday.AddDate(0, 0, 7), 100000)
+	if err != nil || !has(due) {
+		t.Fatalf("due: %+v %v", due, err)
+	}
+	if err := in(func(ctx context.Context) error {
+		st, err := repo.LockSettlement(ctx, week)
+		if err != nil || st.Status != "OPEN" || st.DriverID != driver || !st.PeriodEnd.Equal(monday.AddDate(0, 0, 7)) {
+			t.Errorf("lock: %+v %v", st, err)
+		}
+		p, err := repo.CreatePayout(ctx, repository.NewPayout{Ref: "PO-WEEK0001", DriverID: driver, AccountID: account.ID, Amount: 850000,
+			IdempotencyKey: "weekly:" + week.String(), SettlementID: &week})
+		if err != nil || p.Kind != "WEEKLY" {
+			t.Errorf("weekly payout: %+v %v", p, err)
+		}
+		return repo.SetSettlementStatus(ctx, week, "PAYOUT_CREATED")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := in(func(ctx context.Context) error {
+		_, err := repo.CreatePayout(ctx, repository.NewPayout{Ref: "PO-WEEK0002", DriverID: driver, AccountID: account.ID, Amount: 1,
+			IdempotencyKey: "weekly:again", SettlementID: &week})
+		return err
+	}); !errors.Is(err, repository.ErrDuplicate) {
+		t.Fatalf("a week paid twice: %v", err)
+	}
+	if again, _ := repo.DueSettlements(ctx, monday.AddDate(0, 0, 7), 100000); has(again) {
+		t.Fatal("still due after the payout")
+	}
+}

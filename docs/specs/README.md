@@ -32,13 +32,13 @@ decisions taken from the prototype, and the open questions.
 | Prefix | Spec | Area | Status |
 |---|---|---|---|
 | AUTH | [Sign-in](shared/sign-in.md) | shared | Built |
-| PROF | [Profile, addresses, emergency contacts, account](shared/profile.md) | shared | Built (anonymising: next) |
+| PROF | [Profile, addresses, emergency contacts, account](shared/profile.md) | shared | Built |
 | HOME | [Home screens and recent activity](shared/home-and-activity.md) | shared | Built |
 | BOOK | [Find a ride and book a seat](customer/find-and-book.md) | customer | Built |
 | REQ | [On-demand ride requests](customer/ride-request.md) | customer + driver | Built |
 | TRIP | [Driver goes online, posts and runs trips](driver/post-and-run-trips.md) | driver | Built in part |
 | ONB | [Driver onboarding and vehicles](driver/onboarding-and-vehicles.md) | driver | Built |
-| PAY | [Wallet, paying for rides, earnings and payouts](shared/wallet-and-earnings.md) | shared | Built (weekly payouts: next) |
+| PAY | [Wallet, paying for rides, earnings and payouts](shared/wallet-and-earnings.md) | shared | Built |
 | CHAT | [Messages between customer and driver](shared/chat.md) | shared | Built |
 | ADM | [Admin portal operations](admin/operations.md) | admin | Built |
-| JOBS | [Background jobs](shared/background-jobs.md) | platform | Built in part |
+| JOBS | [Background jobs](shared/background-jobs.md) | platform | Built |

@@ -234,4 +234,12 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 		_, err := repo.CreateTrip(ctx, newTrip(departure.Add(time.Hour)))
 		return err
 	}))
+
+	// Anonymising the customer: the name on their card and the places and reason on their
+	// bookings go; the bookings stay.
+	must(in(func(ctx context.Context) error { return repo.Anonymise(ctx, customer) }))
+	if b, err := repo.Booking(ctx, bookingID); err != nil || b.Pickup != nil || b.Dropoff != nil || b.CancelReason != nil ||
+		b.Customer.DisplayName != "Anonymous" || b.Total == 0 {
+		t.Fatalf("anonymised booking: %+v %v", b, err)
+	}
 }

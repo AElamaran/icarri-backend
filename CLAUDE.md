@@ -134,5 +134,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
   in-process consumers, de-duplicated in `processed_events`), the activity projector (Recent Activity
   from events), `dispatch.sweep`, `chat.close` and `platform.purge`. Jobs are listed in
   `cmd/core-api/jobs.go`; end-to-end tests run them with `a.runJob`.
-- Next: background jobs, part two: weekly payouts (Payments), anonymising deleted accounts
-  (identity, with profile, trips, chat and Payments), and the Payments outbox.
+- Done: background jobs, part two: `payouts.weekly` in Payments (each ended week's settlement
+  becomes a WEEKLY payout request for finance, or carries over) and `identity.anonymise` (identity
+  clears sign-in identifiers and calls each module's `Anonymise` through `UseAnonymisers`).
+- Next: open questions 10–12 (money and records kept after deletion, personal data in the change
+  log), the Notifications service and the Payments outbox relay, then the real card provider.

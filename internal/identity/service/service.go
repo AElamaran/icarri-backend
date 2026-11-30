@@ -59,6 +59,9 @@ type Repository interface {
 	SessionState(ctx context.Context, userID, sessionID uuid.UUID) (string, bool, error)
 	CreateDeletionRequest(ctx context.Context, userID uuid.UUID, dueAt time.Time) error
 	CancelDeletionRequests(ctx context.Context, userID uuid.UUID) error
+	DueDeletions(ctx context.Context, now time.Time, limit int) ([]repository.DueDeletion, error)
+	AnonymiseUser(ctx context.Context, userID uuid.UUID) error
+	CompleteDeletion(ctx context.Context, requestID uuid.UUID) error
 	SetUserStatus(ctx context.Context, id uuid.UUID, from, to string, reason *string) error
 	RevokeUserSessions(ctx context.Context, userID uuid.UUID, reason string) error
 }

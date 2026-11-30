@@ -66,3 +66,8 @@ func (s *Service) RequestFacts(ctx context.Context, id uuid.UUID) (RequestFacts,
 	}
 	return RequestFacts{ID: r.ID, CustomerID: r.CustomerID, Status: r.Status, From: r.Pickup.Label, To: r.Dropoff.Label}, nil
 }
+
+// Anonymise blurs the places of the user's ride requests.
+func (s *Service) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return s.tx.InTx(ctx, func(ctx context.Context) error { return s.repo.Anonymise(ctx, userID) })
+}

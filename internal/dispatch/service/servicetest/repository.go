@@ -391,3 +391,14 @@ func (r *Repository) SetLastSeen(id uuid.UUID, at time.Time) {
 	defer r.mu.Unlock()
 	r.shifts[id].LastSeenAt = at
 }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, q := range r.requests {
+		if q.CustomerID == userID {
+			q.Pickup.Label, q.Dropoff.Label = "Removed", "Removed"
+		}
+	}
+	return nil
+}

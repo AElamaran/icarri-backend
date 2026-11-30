@@ -250,3 +250,21 @@ func (r *Repository) UnpaidBookings(_ context.Context, customerID uuid.UUID) (in
 	}
 	return n, nil
 }
+
+func (r *Repository) Anonymise(_ context.Context, userID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.Cards[userID]; ok {
+		c.DisplayName = "Anonymous"
+		r.Cards[userID] = c
+	}
+	for _, b := range r.bookings {
+		if b.CustomerID == userID {
+			b.Pickup, b.Dropoff = nil, nil
+			if b.CancelledBy != nil && *b.CancelledBy == "CUSTOMER" {
+				b.CancelReason = nil
+			}
+		}
+	}
+	return nil
+}

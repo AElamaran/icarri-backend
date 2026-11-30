@@ -60,3 +60,9 @@ func (m *Module) BookingConversations(ctx context.Context, bookingIDs []uuid.UUI
 
 // CloseDue is the chat.close job: conversations past their closing time close, old messages go.
 func (m *Module) CloseDue(ctx context.Context) error { return m.svc.CloseDue(ctx) }
+
+// Anonymise removes the user's personal data from this module when their account is anonymised
+// (identity's anonymise job, in its transaction).
+func (m *Module) Anonymise(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.Anonymise(ctx, userID)
+}

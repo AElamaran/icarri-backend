@@ -106,3 +106,52 @@ func (r *Repository) CancelDeletionRequests(ctx context.Context, userID uuid.UUI
 		 WHERE user_id = $1 AND request_type = 'DELETE' AND status IN ('RECEIVED', 'VERIFIED')`, userID)
 	return err
 }
+
+// DueDeletion is a deletion request whose grace period has passed.
+type DueDeletion struct {
+	RequestID uuid.UUID
+	UserID    uuid.UUID
+}
+
+// DueDeletions returns open deletion requests due by now for accounts still pending deletion.
+func (r *Repository) DueDeletions(ctx context.Context, now time.Time, limit int) ([]DueDeletion, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `
+		SELECT d.id, d.user_id FROM identity.data_subject_requests d JOIN identity.users u ON u.id = d.user_id
+		 WHERE d.request_type = 'DELETE' AND d.status IN ('RECEIVED', 'VERIFIED') AND d.due_at <= $1 AND u.status = 'PENDING_DELETION'
+		 ORDER BY d.due_at LIMIT $2`, now, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (DueDeletion, error) {
+		var d DueDeletion
+		return d, row.Scan(&d.RequestID, &d.UserID)
+	})
+}
+
+// AnonymiseUser removes the account's sign-in identifiers and marks it ANONYMISED; the id stays
+// valid everywhere. ErrStale when the account is no longer PENDING_DELETION.
+func (r *Repository) AnonymiseUser(ctx context.Context, userID uuid.UUID) error {
+	q := db.Q(ctx, r.pool)
+	tag, err := q.Exec(ctx, `
+		UPDATE identity.users
+		   SET status = 'ANONYMISED', anonymised_at = now(),
+		       phone_enc = NULL, phone_bidx = NULL, phone_hint = NULL, phone_verified_at = NULL,
+		       email_enc = NULL, email_bidx = NULL, email_hint = NULL, email_verified_at = NULL,
+		       last_login_at = NULL, suspended_reason = NULL
+		 WHERE id = $1 AND status = 'PENDING_DELETION'`, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrStale
+	}
+	_, err = q.Exec(ctx, `UPDATE identity.devices SET model = NULL, os_version = NULL WHERE user_id = $1`, userID)
+	return err
+}
+
+// CompleteDeletion closes a deletion request.
+func (r *Repository) CompleteDeletion(ctx context.Context, requestID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE identity.data_subject_requests SET status = 'COMPLETED', completed_at = now(), notes = 'Anonymised.' WHERE id = $1`, requestID)
+	return err
+}
