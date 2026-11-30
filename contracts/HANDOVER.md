@@ -106,7 +106,8 @@ developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the
 
 - Drive the buttons from `allowed_actions` on bookings, trips and passengers; the server checks
   every step again. A booking is `CONFIRMED` at once and paid at the end (`POST .../pay`).
-- `conversation_id` is null until chat is served. `my_rating` is set once the user has rated; show
+- `conversation_id` on a booking (and on each passenger) is its chat; it is set once the booking is
+  confirmed. `my_rating` is set once the user has rated; show
   the Rate button only when `allowed_actions` has `RATE` (completed in the last 7 days, not rated).
 - SOS is offered while a booking is active; show the returned `emergency_number` (119) as well.
 - Recent Activity on Home and `/v1/me/activity` is empty until event projection runs; build the
@@ -184,6 +185,11 @@ Errors are `application/problem+json`:
 | Driver: Incoming Ride Requests while online | `GET /v1/driver/offers` | 10 s |
 | Driver: location while online | `PUT /v1/driver/shift/location` | 30 s |
 | Open chat | `GET …/messages?after_id=<last id>` | 10 s |
+
+Chat: make one `client_message_id` per message and reuse it when resending; the stored message comes
+back, never a duplicate. A chat closes at `closes_at` (24 hours after the trip, or after a cancel or
+no-show); then sending is 409 `invalid_state` and reading still works. Mark read with the newest
+message id you showed.
 
 Stop polling when the screen is closed or the app is in the background (except the driver's location
 heartbeat while online).

@@ -20,6 +20,8 @@ import (
 	"github.com/icarri/icarri-backend/contracts"
 	"github.com/icarri/icarri-backend/internal/activity"
 	activitytest "github.com/icarri/icarri-backend/internal/activity/service/servicetest"
+	"github.com/icarri/icarri-backend/internal/chat"
+	chattest "github.com/icarri/icarri-backend/internal/chat/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/dispatch"
 	dispatchtest "github.com/icarri/icarri-backend/internal/dispatch/service/servicetest"
 	"github.com/icarri/icarri-backend/internal/fleet"
@@ -60,6 +62,7 @@ type app struct {
 	trips    *tripstest.Repository
 	dispatch *dispatchtest.Repository
 	activity *activitytest.Repository
+	chat     *chattest.Repository
 	audit    *audit.Memory // staff actions
 }
 
@@ -111,15 +114,18 @@ func newApp(t *testing.T) *app {
 	idMod.UseDeletionBlockers(tripsMod, dispatchMod, walletMod)
 	reviewsMod := reviews.NewWithRepository(reviewstest.NewRepository(), tripsMod, profMod)
 	tripsMod.UseRatings(reviewsMod)
+	chatRepo := chattest.NewRepository()
+	chatMod := chat.NewWithRepository(chatRepo, tripsMod, log)
+	tripsMod.UseChats(chatMod)
 	activityRepo := activitytest.NewRepository()
 	activityMod := activity.NewWithRepository(activityRepo, activity.Deps{Profiles: profMod, Trips: tripsMod, Dispatch: dispatchMod,
 		Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), Log: log})
 
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(),
 		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission, active: idMod.RequireActive()},
-		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
+		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod, chatMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
-		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, audit: rec}
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, chat: chatRepo, audit: rec}
 }
 
 // call sends a request and checks the response against the contract.

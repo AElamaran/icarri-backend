@@ -126,5 +126,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: saved addresses and emergency contacts (profile; per-user limits under the profile lock),
   account deletion requests (identity asks trips, dispatch and wallet through `DeletionBlocker`;
   signing in again cancels) and legal documents.
-- Next: chat, then background jobs (outbox relay into activity, expiries, weekly payouts,
+- Done: chat (`internal/chat`): trips opens a booking's conversation on confirmation and ends it
+  through `UseChats` (24 hours after the trip, or after a cancel or no-show); chat names bookings
+  through `trips.BookingChats`. Every locally served operation in the contract is implemented.
+- Next: background jobs (outbox relay into activity, expiries and chat closing, weekly payouts,
   anonymising deleted accounts).

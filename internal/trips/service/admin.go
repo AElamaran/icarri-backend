@@ -156,6 +156,9 @@ func (s *Service) cancelTrip(ctx context.Context, t Trip, by, reason string) err
 	if err := s.repo.ReleaseSeats(ctx, ids); err != nil {
 		return err
 	}
+	if err := s.endChats(ctx, ids...); err != nil {
+		return err
+	}
 	return s.repo.Emit(ctx, "trip", t.ID, "trip.cancelled", map[string]any{"trip_id": t.ID, "cancelled_by": by, "cancelled_bookings": ids})
 }
 

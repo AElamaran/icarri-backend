@@ -120,9 +120,11 @@ type NewBooking struct {
 type CustomerBooking struct {
 	Booking
 	Trip        Trip
-	DriverPhone *string  // only while the booking is active (BOOK-17)
-	MyRating    *Rating  // the customer's rating of the driver
-	Actions     []string // CANCEL, PAY, RATE, SOS
+	DriverPhone *string // only while the booking is active (BOOK-17)
+	MyRating    *Rating // the customer's rating of the driver
+	// ConversationID is the booking's chat with the driver, once there is one.
+	ConversationID *uuid.UUID
+	Actions        []string // CANCEL, PAY, RATE, SOS
 }
 
 var paymentMethods = []string{"WALLET", "CASH", "BANK_TRANSFER"}
@@ -179,6 +181,9 @@ func (s *Service) Book(ctx context.Context, customerID uuid.UUID, in NewBooking)
 			Price: t.Price, Currency: t.Currency, PaymentMethod: in.PaymentMethod, IdempotencyKey: in.IdempotencyKey,
 		})
 		if err != nil {
+			return err
+		}
+		if err := s.openChat(ctx, id, customerID, t.DriverID); err != nil {
 			return err
 		}
 		return s.repo.Emit(ctx, "booking", id, "booking.confirmed", map[string]any{"booking_id": id, "trip_id": t.ID, "seat_count": len(seats)})
@@ -285,6 +290,9 @@ func (s *Service) CustomerBooking(ctx context.Context, customerID, bookingID uui
 	if out.MyRating, err = s.myRating(ctx, b.ID, customerID); err != nil {
 		return CustomerBooking{}, err
 	}
+	if out.ConversationID, err = s.conversation(ctx, b.ID); err != nil {
+		return CustomerBooking{}, err
+	}
 	if in(b.Status, cancellable...) {
 		out.Actions = append(out.Actions, "CANCEL")
 	}
@@ -368,6 +376,9 @@ func (s *Service) CancelBooking(ctx context.Context, customerID, bookingID uuid.
 			return err
 		}
 		if err := s.repo.ReleaseSeats(ctx, []uuid.UUID{bookingID}); err != nil {
+			return err
+		}
+		if err := s.endChats(ctx, bookingID); err != nil {
 			return err
 		}
 		return s.repo.Emit(ctx, "booking", bookingID, "booking.cancelled", map[string]any{"booking_id": bookingID, "trip_id": b.TripID, "by": by})

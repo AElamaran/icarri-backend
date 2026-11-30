@@ -185,6 +185,8 @@ type Passenger struct {
 	Booking
 	Phone   *string  // only while the booking is active
 	Actions []string // ARRIVED, ONBOARD, NO_SHOW, PAYMENT_RECEIVED
+	// ConversationID is the booking's chat with the customer, once there is one.
+	ConversationID *uuid.UUID
 }
 
 // ownTrip returns the driver's trip, or 404 for anyone else's (TRIP-14).
@@ -251,6 +253,10 @@ func (s *Service) DriverTrip(ctx context.Context, driverID, tripID uuid.UUID) (D
 
 func (s *Service) passenger(ctx context.Context, t Trip, b Booking) (Passenger, error) {
 	p := Passenger{Booking: b, Actions: []string{}}
+	var err error
+	if p.ConversationID, err = s.conversation(ctx, b.ID); err != nil {
+		return Passenger{}, err
+	}
 	if in(b.Status, contactBooking...) {
 		phone, err := s.deps.Phones.Phone(ctx, b.CustomerID)
 		if err != nil {
@@ -361,6 +367,19 @@ func (s *Service) CompleteTrip(ctx context.Context, driverID, tripID uuid.UUID) 
 		if _, err := s.repo.SetTripBookingsStatus(ctx, tripID, repository.Change{From: []string{"ONBOARD"}, To: "COMPLETED"}); err != nil {
 			return err
 		}
+		// Every booking's chat closes a day after the trip ends, also for passengers who paid
+		// (and so completed) earlier; chats already closing after a cancel or no-show keep their time.
+		bookings, err := s.repo.TripBookings(ctx, tripID)
+		if err != nil {
+			return err
+		}
+		ids := make([]uuid.UUID, len(bookings))
+		for i, b := range bookings {
+			ids[i] = b.ID
+		}
+		if err := s.endChats(ctx, ids...); err != nil {
+			return err
+		}
 		return s.repo.Emit(ctx, "trip", tripID, "trip.completed", map[string]any{"trip_id": tripID})
 	})
 	if err != nil {
@@ -412,6 +431,9 @@ func (s *Service) passengerStep(ctx context.Context, driverID, bookingID uuid.UU
 		}
 		if c.To == "NO_SHOW" {
 			if err := s.repo.ReleaseSeats(ctx, []uuid.UUID{bookingID}); err != nil {
+				return err
+			}
+			if err := s.endChats(ctx, bookingID); err != nil {
 				return err
 			}
 		}

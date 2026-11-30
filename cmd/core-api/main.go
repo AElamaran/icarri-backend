@@ -23,6 +23,7 @@ import (
 
 	"github.com/icarri/icarri-backend/contracts"
 	"github.com/icarri/icarri-backend/internal/activity"
+	"github.com/icarri/icarri-backend/internal/chat"
 	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/fleet"
 	"github.com/icarri/icarri-backend/internal/identity"
@@ -134,6 +135,9 @@ func run() error {
 	// after both exist.
 	reviewsMod := reviews.New(pool, tripsMod, profileMod)
 	tripsMod.UseRatings(reviewsMod)
+	// Trips opens and closes each booking's chat, and chat names its bookings from trips.
+	chatMod := chat.New(pool, tripsMod, log)
+	tripsMod.UseChats(chatMod)
 	activityMod := activity.New(pool, activity.Deps{Profiles: profileMod, Trips: tripsMod, Dispatch: dispatchMod, Payments: paymentsClient, Log: log})
 
 	e := newServer(deps{
@@ -148,7 +152,7 @@ func run() error {
 		approvedDriver: profileMod.RequireApprovedDriver(),
 		can:            identityMod.RequirePermission,
 		active:         identityMod.RequireActive(),
-	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod)
+	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod, chatMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
 	errc := make(chan error, 1)

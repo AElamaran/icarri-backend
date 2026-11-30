@@ -34,6 +34,10 @@ type (
 	Ratings = service.Ratings
 	// Parties are who is on a booking and where it stands.
 	Parties = service.Parties
+	// Chats is where bookings keep their conversations (the chat module).
+	Chats = service.Chats
+	// BookingChat is how a booking appears in chat.
+	BookingChat = service.BookingChat
 )
 
 // RatingWindow is how long after completion a booking can be rated.
@@ -135,4 +139,13 @@ func (m *Module) DriverTrip(ctx context.Context, driverID, tripID uuid.UUID) (ap
 // DeletionBlocker says why the account can't be deleted yet (identity asks before a deletion).
 func (m *Module) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
 	return m.svc.DeletionBlocker(ctx, userID)
+}
+
+// UseChats sets where bookings keep their conversations (chat depends on trips, so it is linked
+// after both exist).
+func (m *Module) UseChats(c Chats) { m.svc.UseChats(c) }
+
+// BookingChats describes bookings for the chat list: reference, title and each side's name.
+func (m *Module) BookingChats(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]BookingChat, error) {
+	return m.svc.BookingChats(ctx, bookingIDs)
 }

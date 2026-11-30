@@ -46,6 +46,7 @@ type Repository interface {
 	FreeSeats(ctx context.Context, tripID uuid.UUID, n int) ([]int, error)
 	CreateBooking(ctx context.Context, n repository.NewBooking) (uuid.UUID, error)
 	Booking(ctx context.Context, id uuid.UUID) (repository.Booking, error)
+	BookingsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]repository.Booking, error)
 	BookingByKey(ctx context.Context, customerID uuid.UUID, key string) (repository.Booking, error)
 	TripBookings(ctx context.Context, tripID uuid.UUID) ([]repository.Booking, error)
 	CustomerBookings(ctx context.Context, customerID uuid.UUID, upcoming bool, after *repository.Cursor, limit int) ([]repository.Booking, error)
@@ -121,6 +122,7 @@ type Service struct {
 	repo    Repository
 	deps    Deps
 	ratings Ratings // set later (UseRatings): reviews depends on trips
+	chats   Chats   // set later (UseChats): chat depends on trips
 	now     func() time.Time
 }
 

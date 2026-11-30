@@ -177,6 +177,19 @@ func (r *Repository) Booking(ctx context.Context, id uuid.UUID) (Booking, error)
 	return scanBooking(db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+bookingColumns+bookingFrom+` WHERE b.id = $1`, id))
 }
 
+// BookingsByID returns the bookings with these ids; unknown ids are left out.
+func (r *Repository) BookingsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Booking, error) {
+	list, err := collectBookings(db.Q(ctx, r.pool).Query(ctx, `SELECT `+bookingColumns+bookingFrom+` WHERE b.id = ANY($1)`, ids))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]Booking, len(list))
+	for _, b := range list {
+		out[b.ID] = b
+	}
+	return out, nil
+}
+
 // BookingByKey returns the customer's booking made with the idempotency key, or ErrNotFound.
 func (r *Repository) BookingByKey(ctx context.Context, customerID uuid.UUID, key string) (Booking, error) {
 	return scanBooking(db.Q(ctx, r.pool).QueryRow(ctx, `SELECT `+bookingColumns+bookingFrom+`

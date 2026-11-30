@@ -413,6 +413,18 @@ func (r *Repository) Booking(_ context.Context, id uuid.UUID) (repository.Bookin
 	return r.bview(b), nil
 }
 
+func (r *Repository) BookingsByID(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]repository.Booking, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[uuid.UUID]repository.Booking{}
+	for _, id := range ids {
+		if b, ok := r.bookings[id]; ok {
+			out[id] = r.bview(b)
+		}
+	}
+	return out, nil
+}
+
 func (r *Repository) BookingByKey(_ context.Context, customer uuid.UUID, key string) (repository.Booking, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

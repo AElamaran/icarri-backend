@@ -141,6 +141,9 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 		math.Abs(b.Pickup.Lat-6.91) > 1e-6 || b.Dropoff != nil || b.Customer.DisplayName != "Ishan Fernando" || b.ConfirmedAt == nil {
 		t.Fatalf("booking: %+v %v", b, err)
 	}
+	if byID, err := repo.BookingsByID(ctx, []uuid.UUID{bookingID, uuid.New()}); err != nil || len(byID) != 1 || byID[bookingID].Ref != b.Ref {
+		t.Fatalf("bookings by id: %+v %v", byID, err)
+	}
 	if trip, _ := repo.Trip(ctx, tripID); trip.SeatsAvailable != 1 {
 		t.Fatalf("available after booking: %d", trip.SeatsAvailable)
 	}

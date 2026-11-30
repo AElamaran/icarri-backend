@@ -140,6 +140,7 @@ func customerBooking(b service.CustomerBooking) api.CustomerBooking {
 			Discount: money(b.Discount, b.Currency), Total: money(b.Total, b.Currency)},
 		AllowedActions: make([]api.CustomerBookingAllowedActions, len(b.Actions)), CreatedAt: b.CreatedAt.UTC(),
 		ConfirmedAt: utc(b.ConfirmedAt), CompletedAt: utc(b.CompletedAt), CancelledAt: utc(b.CancelledAt), CancelReason: b.CancelReason,
+		ConversationId: b.ConversationID,
 	}
 	if b.CancelledBy != nil {
 		by := api.CustomerBookingCancelledBy(*b.CancelledBy)

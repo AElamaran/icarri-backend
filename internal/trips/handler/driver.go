@@ -27,6 +27,7 @@ func passenger(p service.Passenger) api.Passenger {
 		Phone: p.Phone, RatingAvg: p.Customer.CustomerRatingAvg, SeatLabels: p.SeatLabels, SeatCount: p.SeatCount,
 		Pickup: optLocation(p.Pickup), Dropoff: optLocation(p.Dropoff), Status: api.BookingStatus(p.Status),
 		FareTotal: money(p.Total, p.Currency), Payment: payment(p.Booking), AllowedActions: make([]api.PassengerAllowedActions, len(p.Actions)),
+		ConversationId: p.ConversationID,
 	}
 	for i, a := range p.Actions {
 		out.AllowedActions[i] = api.PassengerAllowedActions(a)

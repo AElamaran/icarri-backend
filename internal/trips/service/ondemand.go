@@ -56,6 +56,9 @@ func (s *Service) CreateOnDemand(ctx context.Context, o OnDemand) (tripID, booki
 		if err != nil {
 			return err
 		}
+		if err := s.openChat(ctx, bookingID, o.CustomerID, o.DriverID); err != nil {
+			return err
+		}
 		return s.repo.Emit(ctx, "booking", bookingID, "booking.confirmed", map[string]any{"booking_id": bookingID, "trip_id": tripID, "ride_request_id": o.RequestID})
 	})
 	if errors.Is(err, repository.ErrOverlap) {
