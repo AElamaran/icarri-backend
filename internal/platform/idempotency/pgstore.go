@@ -84,3 +84,11 @@ func (s *PGStore) Release(ctx context.Context, k Key) error {
 		k.UserID, k.Scope, k.Value)
 	return err
 }
+
+// Purge deletes expired keys, up to limit, and reports how many (the platform.purge job).
+func (s *PGStore) Purge(ctx context.Context, now time.Time, limit int) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `
+		DELETE FROM platform.idempotency_keys WHERE (user_id, scope, idem_key) IN (
+			SELECT user_id, scope, idem_key FROM platform.idempotency_keys WHERE expires_at < $1 LIMIT $2)`, now, limit)
+	return tag.RowsAffected(), err
+}

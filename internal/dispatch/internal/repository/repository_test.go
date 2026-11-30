@@ -182,4 +182,24 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 	if events != 1 {
 		t.Fatalf("outbox: %d", events)
 	}
+
+	// The sweep: open shifts silent since before a time, and searching requests.
+	has := func(list []repository.Shift, id uuid.UUID) bool {
+		for _, s := range list {
+			if s.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	stale, err := repo.StaleShifts(ctx, time.Now().Add(time.Hour), 1000)
+	if err != nil || !has(stale, shiftA.ID) || has(stale, shiftB.ID) {
+		t.Fatalf("stale shifts: %+v %v", stale, err)
+	}
+	if recent, _ := repo.StaleShifts(ctx, time.Now().Add(-time.Hour), 1000); has(recent, shiftA.ID) {
+		t.Fatal("a shift seen just now is stale")
+	}
+	if searching, err := repo.SearchingRequests(ctx, 1000); err != nil || len(searching) == 0 {
+		t.Fatalf("searching requests: %v %v", searching, err)
+	}
 }

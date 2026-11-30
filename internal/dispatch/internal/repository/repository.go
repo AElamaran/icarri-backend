@@ -109,6 +109,18 @@ func (r *Repository) CloseShift(ctx context.Context, shift Shift, reason string)
 	return err
 }
 
+// StaleShifts returns open shifts last seen before the time, longest silent first (the sweep).
+func (r *Repository) StaleShifts(ctx context.Context, seenBefore time.Time, limit int) ([]Shift, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `
+		SELECT `+shiftColumns+` FROM dispatch.driver_shifts
+		 WHERE went_offline_at IS NULL AND updated_at < $1
+		 ORDER BY updated_at LIMIT $2`, seenBefore, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Shift, error) { return scanShift(row) })
+}
+
 // Candidate is an online driver near a pickup.
 type Candidate struct {
 	ShiftID   uuid.UUID
@@ -271,6 +283,16 @@ func (r *Repository) SearchingNear(ctx context.Context, at Point, limit int) ([]
 		 WHERE q.status = 'SEARCHING' AND ST_DWithin(q.pickup_point, p.g, q.search_radius_m)
 		 ORDER BY q.pickup_point <-> p.g
 		 LIMIT $3`, at.Lng, at.Lat, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+}
+
+// SearchingRequests returns the ids of searching requests, oldest first (the sweep).
+func (r *Repository) SearchingRequests(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	rows, err := db.Q(ctx, r.pool).Query(ctx, `
+		SELECT id FROM dispatch.ride_requests WHERE status = 'SEARCHING' ORDER BY created_at, id LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}

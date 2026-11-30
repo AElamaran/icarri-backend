@@ -16,15 +16,18 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/activity/internal/repository"
+	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/platform/api"
 	"github.com/icarri/icarri-backend/internal/platform/lktime"
 	"github.com/icarri/icarri-backend/internal/platform/problem"
 	pb "github.com/icarri/icarri-backend/internal/platform/rpc/paymentsv1"
+	"github.com/icarri/icarri-backend/internal/trips"
 )
 
 // Repository is the storage the service needs.
 type Repository interface {
 	Items(ctx context.Context, userID uuid.UUID, after *repository.Cursor, limit int) ([]repository.Item, error)
+	AddItem(ctx context.Context, userID, sourceEventID uuid.UUID, it repository.Item) error
 }
 
 // Profiles is what Home needs from the profile module.
@@ -36,12 +39,15 @@ type Profiles interface {
 type Trips interface {
 	ActiveBooking(ctx context.Context, customerID uuid.UUID) (*api.BookingCard, error)
 	NextTrip(ctx context.Context, driverID uuid.UUID) (*api.DriverTripSummary, error)
+	BookingFacts(ctx context.Context, bookingID uuid.UUID) (trips.BookingFacts, error)
+	TripFacts(ctx context.Context, tripID uuid.UUID) (trips.TripFacts, error)
 }
 
 // Dispatch is what Home needs from the dispatch module.
 type Dispatch interface {
 	ActiveRequest(ctx context.Context, customerID uuid.UUID) (*api.CustomerRideRequest, error)
 	DriverState(ctx context.Context, driverID uuid.UUID) (online bool, pendingOffers int, err error)
+	RequestFacts(ctx context.Context, id uuid.UUID) (dispatch.RequestFacts, error)
 }
 
 // Payments is what Home needs from the Payments service (generated client).

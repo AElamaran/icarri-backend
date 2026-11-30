@@ -124,4 +124,41 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 	if m, err := repo.Membership(ctx, id, driver); err != nil || m.ClosesAt == nil || !m.ClosesAt.Equal(closes) || m.Status != "OPEN" {
 		t.Fatalf("the first closing time stays: %+v %v", m, err)
 	}
+
+	// The chat.close job: past its closing time a conversation closes; old messages go.
+	ended := uuid.New()
+	var endedID uuid.UUID
+	if err := in(func(ctx context.Context) error {
+		var err error
+		if endedID, err = repo.Open(ctx, "BOOKING", ended, members); err != nil {
+			return err
+		}
+		return repo.SetClosesAt(ctx, "BOOKING", []uuid.UUID{ended}, time.Now().Add(-time.Minute))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := in(func(ctx context.Context) error {
+		n, err := repo.CloseDue(ctx, time.Now(), 1000)
+		if n < 1 {
+			t.Errorf("closed %d", n)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := repo.Membership(ctx, endedID, customer); m.Status != "CLOSED" {
+		t.Fatalf("ended: %+v", m)
+	}
+	if m, _ := repo.Membership(ctx, id, customer); m.Status != "OPEN" {
+		t.Fatalf("closing tomorrow: %+v", m)
+	}
+	if err := in(func(ctx context.Context) error {
+		n, err := repo.PurgeMessages(ctx, time.Now().Add(time.Hour), 100000)
+		if n < 2 {
+			t.Errorf("purged %d", n)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

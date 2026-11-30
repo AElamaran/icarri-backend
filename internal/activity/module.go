@@ -7,6 +7,7 @@ import (
 	"github.com/icarri/icarri-backend/internal/activity/internal/repository"
 	"github.com/icarri/icarri-backend/internal/activity/service"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
+	"github.com/icarri/icarri-backend/internal/platform/outbox"
 )
 
 // Public types the wiring and tests use.
@@ -30,3 +31,6 @@ func NewWithRepository(repo Repository, d Deps) *Module { return &Module{svc: se
 
 // Register adds the module's routes.
 func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
+
+// Projector is the outbox consumer that builds Recent Activity from events.
+func (m *Module) Projector() outbox.Consumer { return m.svc.Projector() }

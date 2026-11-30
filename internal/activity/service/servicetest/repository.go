@@ -13,8 +13,9 @@ import (
 
 // Repository is an in-memory feed.
 type Repository struct {
-	mu    sync.Mutex
-	items map[uuid.UUID][]repository.Item
+	mu      sync.Mutex
+	items   map[uuid.UUID][]repository.Item
+	sources map[string]bool // user|event, as the database's unique key
 }
 
 // NewRepository returns an empty feed.
@@ -53,4 +54,20 @@ func (r *Repository) Items(_ context.Context, userID uuid.UUID, after *repositor
 		}
 	}
 	return out, nil
+}
+
+func (r *Repository) AddItem(_ context.Context, userID, sourceEventID uuid.UUID, it repository.Item) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.sources == nil {
+		r.sources = map[string]bool{}
+	}
+	k := userID.String() + "|" + sourceEventID.String()
+	if r.sources[k] {
+		return nil
+	}
+	r.sources[k] = true
+	it.ID = uuid.New()
+	r.items[userID] = append(r.items[userID], it)
+	return nil
 }

@@ -110,8 +110,28 @@ developer to set `OBJECT_STORE_PUBLIC_ENDPOINT=10.0.2.2:9000`; from a phone, the
   confirmed. `my_rating` is set once the user has rated; show
   the Rate button only when `allowed_actions` has `RATE` (completed in the last 7 days, not rated).
 - SOS is offered while a booking is active; show the returned `emergency_number` (119) as well.
-- Recent Activity on Home and `/v1/me/activity` is empty until event projection runs; build the
-  list against the mock's examples.
+- Recent Activity on Home and `/v1/me/activity` fills a few seconds after each action (it is built
+  from events). Translate `title_key` in si / ta / en with `title_params`; drive the button from
+  `action`. Types and params so far (more types may come; show unknown ones with a generic line):
+
+  | `type` | Who | `title_params` | `action` |
+  |---|---|---|---|
+  | `BOOKING_CONFIRMED` | customer | from, to, date, seats | TRACK |
+  | `RIDE_ACCEPTED` | customer | from, to, date, name | TRACK |
+  | `SEAT_BOOKED` | driver | from, to, date, seats, name | VIEW |
+  | `BOOKING_CANCELLED` | customer | from, to, date | VIEW |
+  | `PASSENGER_CANCELLED` | driver | from, to, date, name | VIEW |
+  | `TRIP_CANCELLED` | both | from, to, date | VIEW |
+  | `BOOKING_NO_SHOW` | customer | from, to, date | VIEW |
+  | `RIDE_COMPLETED` | customer | from, to, date | RATE |
+  | `TRIP_COMPLETED` | driver | from, to, date, passengers | VIEW |
+  | `PAYMENT_MADE` | customer | from, to, date, amount_cents, currency | VIEW_RECEIPT |
+  | `PAYMENT_RECEIVED` | driver | from, to, date, amount_cents, currency, name | VIEW |
+  | `NO_DRIVER_FOUND` | customer | from, to | none |
+
+  `title_key` is `activity.` plus the type in lower case. `date` is a Sri Lanka date
+  (`2026-09-03`); format `amount_cents` as money yourself. RATE is a shortcut: check the booking's
+  `allowed_actions` before showing the rating screen.
 - Phone numbers appear only while a booking is active; never cache them.
 - Driver endpoints for trips need an approved driver: until then they answer 403
   `driver_not_approved`, so show onboarding instead.

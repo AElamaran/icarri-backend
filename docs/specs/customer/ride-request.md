@@ -1,7 +1,8 @@
 # REQ: On-demand ride requests (customer requests, nearby drivers respond)
 
-- **Status:** Built. Until a background worker exists, offers expire, pass to the next driver and
-  requests end when someone polls (the customer's request, or a nearby driver's offers).
+- **Status:** Built. The `dispatch.sweep` job (every 5 s) expires offers, passes them to the next
+  drivers and ends requests past 10 minutes; a poll (the customer's request, or a nearby driver's
+  offers) still does the same at once.
 - **Area:** customer and driver
 - **Prototype screens:** Rides → "Can't find a match? Request a ride now", my request card; driver Incoming Ride Requests
 - **Modules:** dispatch, trips

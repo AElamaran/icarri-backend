@@ -30,6 +30,7 @@ type Conversation struct {
 	ContextID   uuid.UUID
 	Status      string
 	ClosesAt    *time.Time
+	ClosedAt    *time.Time
 	CreatedAt   time.Time
 	Members     []*Member
 }
@@ -241,4 +242,44 @@ func (r *Repository) CloseAt(conversationID uuid.UUID, at time.Time) {
 	if c, ok := r.Chats[conversationID]; ok {
 		c.ClosesAt = &at
 	}
+}
+
+func (r *Repository) CloseDue(_ context.Context, now time.Time, limit int) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var n int64
+	for _, c := range r.Chats {
+		if c.Status == "OPEN" && c.ClosesAt != nil && !c.ClosesAt.After(now) && n < int64(limit) {
+			at := now
+			c.Status, c.ClosedAt = "CLOSED", &at
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (r *Repository) PurgeMessages(_ context.Context, before time.Time, limit int) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	kept := r.messages[:0]
+	var n int64
+	for _, m := range r.messages {
+		if m.CreatedAt.Before(before) && n < int64(limit) {
+			n++
+			continue
+		}
+		kept = append(kept, m)
+	}
+	r.messages = kept
+	return n, nil
+}
+
+// Status returns a conversation's stored status and when it closed (tests).
+func (r *Repository) Status(conversationID uuid.UUID) (string, *time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.Chats[conversationID]; ok {
+		return c.Status, c.ClosedAt
+	}
+	return "", nil
 }

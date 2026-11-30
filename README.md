@@ -32,7 +32,8 @@ built from, and the design documents.
 | Admin API: places and vehicle types, the audit log across both databases | Done ([internal/trips](internal/trips), [internal/fleet](internal/fleet), [internal/identity](internal/identity)) |
 | Saved addresses, emergency contacts, account deletion requests, legal documents | Done ([internal/profile](internal/profile), [internal/identity](internal/identity)) |
 | Chat between a booking's customer and driver (closes 24 hours after the trip) | Done ([internal/chat](internal/chat)) |
-| Background jobs (outbox relay, expiries and chat closing, weekly payouts, anonymising deleted accounts) | Next |
+| Background jobs: outbox relay into Recent Activity, dispatch sweep, chat closing, purges ([ADR 0008](docs/adr/0008-background-jobs-in-process-with-advisory-locks.md)) | Done ([internal/platform/jobs](internal/platform/jobs), [internal/platform/outbox](internal/platform/outbox)) |
+| Background jobs: weekly payouts, anonymising deleted accounts | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

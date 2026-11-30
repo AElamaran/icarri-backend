@@ -5,7 +5,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/icarri/icarri-backend/internal/dispatch"
 	"github.com/icarri/icarri-backend/internal/platform/api"
+	"github.com/icarri/icarri-backend/internal/trips"
 )
 
 // Stand-ins for the modules Home reads, for testing Home with Payments down.
@@ -29,3 +31,13 @@ func (noDispatch) ActiveRequest(context.Context, uuid.UUID) (*api.CustomerRideRe
 	return nil, nil
 }
 func (noDispatch) DriverState(context.Context, uuid.UUID) (bool, int, error) { return false, 0, nil }
+
+func (noTrips) BookingFacts(context.Context, uuid.UUID) (trips.BookingFacts, error) {
+	return trips.BookingFacts{}, nil
+}
+func (noTrips) TripFacts(context.Context, uuid.UUID) (trips.TripFacts, error) {
+	return trips.TripFacts{}, nil
+}
+func (noDispatch) RequestFacts(context.Context, uuid.UUID) (dispatch.RequestFacts, error) {
+	return dispatch.RequestFacts{}, nil
+}

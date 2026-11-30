@@ -38,6 +38,9 @@ type (
 	Chats = service.Chats
 	// BookingChat is how a booking appears in chat.
 	BookingChat = service.BookingChat
+	// BookingFacts and TripFacts are what Recent Activity says about bookings and trips.
+	BookingFacts = service.BookingFacts
+	TripFacts    = service.TripFacts
 )
 
 // RatingWindow is how long after completion a booking can be rated.
@@ -148,4 +151,14 @@ func (m *Module) UseChats(c Chats) { m.svc.UseChats(c) }
 // BookingChats describes bookings for the chat list: reference, title and each side's name.
 func (m *Module) BookingChats(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]BookingChat, error) {
 	return m.svc.BookingChats(ctx, bookingIDs)
+}
+
+// BookingFacts describes a booking for Recent Activity (the activity projector).
+func (m *Module) BookingFacts(ctx context.Context, bookingID uuid.UUID) (BookingFacts, error) {
+	return m.svc.BookingFacts(ctx, bookingID)
+}
+
+// TripFacts describes a trip and its bookings for Recent Activity (the activity projector).
+func (m *Module) TripFacts(ctx context.Context, tripID uuid.UUID) (TripFacts, error) {
+	return m.svc.TripFacts(ctx, tripID)
 }

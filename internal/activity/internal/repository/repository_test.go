@@ -38,4 +38,18 @@ func TestRepositoryAgainstPostgres(t *testing.T) {
 	if none, _ := repo.Items(ctx, uuid.New(), nil, 10); len(none) != 0 {
 		t.Fatalf("someone else's feed: %+v", none)
 	}
+
+	// The projector adds an item per user and event, once.
+	reader, event := uuid.New(), uuid.New()
+	track := "TRACK"
+	item := repository.Item{Type: "BOOKING_CONFIRMED", TitleKey: "activity.booking_confirmed", TitleParams: map[string]string{"from": "Colombo"},
+		SubjectType: "BOOKING", SubjectID: uuid.New(), Action: &track, OccurredAt: start}
+	for i := 0; i < 2; i++ {
+		if err := repo.AddItem(ctx, reader, event, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := repo.Items(ctx, reader, nil, 10); err != nil || len(got) != 1 || got[0].TitleParams["from"] != "Colombo" || *got[0].Action != "TRACK" {
+		t.Fatalf("added once: %+v %v", got, err)
+	}
 }

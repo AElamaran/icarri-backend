@@ -129,5 +129,10 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: chat (`internal/chat`): trips opens a booking's conversation on confirmation and ends it
   through `UseChats` (24 hours after the trip, or after a cancel or no-show); chat names bookings
   through `trips.BookingChats`. Every locally served operation in the contract is implemented.
-- Next: background jobs (outbox relay into activity, expiries and chat closing, weekly payouts,
-  anonymising deleted accounts).
+- Done: background jobs, part one ([ADR 0008](docs/adr/0008-background-jobs-in-process-with-advisory-locks.md)):
+  `platform/jobs` (interval jobs under advisory locks, `JOBS_ENABLED`), `platform/outbox` (relay to
+  in-process consumers, de-duplicated in `processed_events`), the activity projector (Recent Activity
+  from events), `dispatch.sweep`, `chat.close` and `platform.purge`. Jobs are listed in
+  `cmd/core-api/jobs.go`; end-to-end tests run them with `a.runJob`.
+- Next: background jobs, part two: weekly payouts (Payments), anonymising deleted accounts
+  (identity, with profile, trips, chat and Payments), and the Payments outbox.

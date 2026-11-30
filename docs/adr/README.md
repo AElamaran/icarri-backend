@@ -12,6 +12,7 @@ costs. The architecture plan PDF is the starting point; an ADR records every cha
 | [0005](0005-otp-bypass-until-sms-provider.md) | OTP bypassed in code until the SMS provider is ready | Accepted (temporary) |
 | [0006](0006-contract-first-and-spec-driven-development.md) | Spec-driven, contract-first development with OpenAPI 3.0 | Accepted |
 | [0007](0007-pgx-queries-and-pinned-tooling.md) | Hand-written pgx queries for now; tooling pinned to Go 1.24 | Accepted |
+| [0008](0008-background-jobs-in-process-with-advisory-locks.md) | Background jobs run inside each program, one instance at a time | Accepted |
 
 ## Writing one
 

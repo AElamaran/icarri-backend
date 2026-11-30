@@ -83,3 +83,14 @@ func (m *Module) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string,
 	}
 	return "", nil
 }
+
+// RequestFacts is what Recent Activity says about a ride request.
+type RequestFacts = service.RequestFacts
+
+// RequestFacts describes a ride request for Recent Activity (the activity projector).
+func (m *Module) RequestFacts(ctx context.Context, id uuid.UUID) (RequestFacts, error) {
+	return m.svc.RequestFacts(ctx, id)
+}
+
+// Sweep is the dispatch.sweep job: stale shifts close and searching requests move on without a poll.
+func (m *Module) Sweep(ctx context.Context) error { return m.svc.Sweep(ctx) }

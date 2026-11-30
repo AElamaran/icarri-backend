@@ -25,6 +25,9 @@ import (
 // CloseAfter is how long after a booking ends its conversation stays open (CHAT-04).
 const CloseAfter = 24 * time.Hour
 
+// KeepMessages is how long messages are kept (docs/database/README.md).
+const KeepMessages = 180 * 24 * time.Hour
+
 const (
 	contextBooking = "BOOKING"
 	maxBody        = 2000
@@ -44,6 +47,8 @@ type Repository interface {
 	AddMessage(ctx context.Context, n repository.NewMessage) (repository.Message, error)
 	MessageByClientID(ctx context.Context, conversationID, clientID uuid.UUID) (repository.Message, error)
 	MarkRead(ctx context.Context, conversationID, userID uuid.UUID, upTo int64) (bool, error)
+	CloseDue(ctx context.Context, now time.Time, limit int) (int64, error)
+	PurgeMessages(ctx context.Context, before time.Time, limit int) (int64, error)
 }
 
 // Bookings is what chat needs from the trips module.
@@ -357,4 +362,17 @@ func decodeCursor(s string) (*repository.Cursor, error) {
 		return nil, badCursor
 	}
 	return &repository.Cursor{At: time.Unix(0, nanos).UTC(), ID: u}, nil
+}
+
+// CloseDue is the chat.close job: conversations past their closing time become CLOSED (JOB-06)
+// and messages older than 180 days are deleted, a batch per run.
+func (s *Service) CloseDue(ctx context.Context) error {
+	now := s.now()
+	return s.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.repo.CloseDue(ctx, now, 500); err != nil {
+			return err
+		}
+		_, err := s.repo.PurgeMessages(ctx, now.Add(-KeepMessages), 1000)
+		return err
+	})
 }

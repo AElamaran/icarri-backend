@@ -1,6 +1,6 @@
 # AUTH: Sign-in
 
-- **Status:** Ready
+- **Status:** Built (identity module; OTP bypassed until an SMS provider exists, ADR 0005)
 - **Area:** shared
 - **Prototype screens:** sign-in (role, mobile number, Send OTP), code entry (Verify & Continue, Resend)
 - **Modules:** identity, profile

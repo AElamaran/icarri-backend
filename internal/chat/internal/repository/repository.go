@@ -263,3 +263,18 @@ func (r *Repository) MarkRead(ctx context.Context, conversationID, userID uuid.U
 		SELECT EXISTS (SELECT 1 FROM msg)`, conversationID, userID, upTo).Scan(&found)
 	return found, err
 }
+
+// CloseDue closes open conversations whose closing time has come, up to limit, and reports how many.
+func (r *Repository) CloseDue(ctx context.Context, now time.Time, limit int) (int64, error) {
+	tag, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE chat.conversations SET status = 'CLOSED', closed_at = $1
+		 WHERE id IN (SELECT id FROM chat.conversations WHERE status = 'OPEN' AND closes_at <= $1 ORDER BY closes_at LIMIT $2)`, now, limit)
+	return tag.RowsAffected(), err
+}
+
+// PurgeMessages deletes messages sent before the time, up to limit, and reports how many.
+func (r *Repository) PurgeMessages(ctx context.Context, before time.Time, limit int) (int64, error) {
+	tag, err := db.Q(ctx, r.pool).Exec(ctx, `
+		DELETE FROM chat.messages WHERE id IN (SELECT id FROM chat.messages WHERE created_at < $1 ORDER BY id LIMIT $2)`, before, limit)
+	return tag.RowsAffected(), err
+}

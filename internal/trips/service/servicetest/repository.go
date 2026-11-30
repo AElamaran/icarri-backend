@@ -5,6 +5,7 @@ package servicetest
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/icarri/icarri-backend/internal/platform/outbox"
 	"github.com/icarri/icarri-backend/internal/trips/internal/repository"
 )
 
@@ -23,7 +25,8 @@ type Repository struct {
 	trips    map[uuid.UUID]*tripRow
 	bookings map[uuid.UUID]*bookingRow
 	seq      int
-	Outbox   []string // event types, in order
+	Outbox   []string       // event types, in order
+	Events   *outbox.Memory // when set, events also go here for the relay (end-to-end tests)
 	sos      map[uuid.UUID]*repository.SOSAlert
 }
 
@@ -100,10 +103,17 @@ func (r *Repository) UpsertCard(_ context.Context, c repository.Card) error {
 	return nil
 }
 
-func (r *Repository) Emit(_ context.Context, _ string, _ uuid.UUID, eventType string, _ any) error {
+func (r *Repository) Emit(_ context.Context, aggregateType string, id uuid.UUID, eventType string, payload any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.Outbox = append(r.Outbox, eventType)
+	if r.Events != nil {
+		r.Events.Add("trips", aggregateType, id, eventType, raw)
+	}
 	return nil
 }
 

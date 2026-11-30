@@ -57,3 +57,6 @@ func (m *Module) EndBookingChats(ctx context.Context, bookingIDs []uuid.UUID, en
 func (m *Module) BookingConversations(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return m.svc.BookingConversations(ctx, bookingIDs)
 }
+
+// CloseDue is the chat.close job: conversations past their closing time close, old messages go.
+func (m *Module) CloseDue(ctx context.Context) error { return m.svc.CloseDue(ctx) }

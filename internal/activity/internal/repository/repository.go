@@ -4,6 +4,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,4 +59,18 @@ func (r *Repository) Items(ctx context.Context, userID uuid.UUID, after *Cursor,
 		var it Item
 		return it, r.Scan(&it.ID, &it.Type, &it.TitleKey, &it.TitleParams, &it.SubjectType, &it.SubjectID, &it.Action, &it.OccurredAt)
 	})
+}
+
+// AddItem adds an item built from an outbox event; the same event adds at most one item per user.
+func (r *Repository) AddItem(ctx context.Context, userID, sourceEventID uuid.UUID, it Item) error {
+	params, err := json.Marshal(it.TitleParams)
+	if err != nil {
+		return err
+	}
+	_, err = db.Q(ctx, r.pool).Exec(ctx, `
+		INSERT INTO activity.feed_items (user_id, source_event_id, item_type, title_key, title_params, subject_type, subject_id, action_kind, occurred_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT (user_id, source_event_id) DO NOTHING`,
+		userID, sourceEventID, it.Type, it.TitleKey, params, it.SubjectType, it.SubjectID, it.Action, it.OccurredAt)
+	return err
 }

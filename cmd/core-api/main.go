@@ -33,8 +33,10 @@ import (
 	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
 	"github.com/icarri/icarri-backend/internal/platform/idempotency"
+	"github.com/icarri/icarri-backend/internal/platform/jobs"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
 	"github.com/icarri/icarri-backend/internal/platform/objectstore"
+	"github.com/icarri/icarri-backend/internal/platform/outbox"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/uploads"
@@ -140,6 +142,21 @@ func run() error {
 	tripsMod.UseChats(chatMod)
 	activityMod := activity.New(pool, activity.Deps{Profiles: profileMod, Trips: tripsMod, Dispatch: dispatchMod, Payments: paymentsClient, Log: log})
 
+	// Background jobs (ADR 0008): every instance may run them; an advisory lock lets one at a time
+	// run each job. The relay feeds outbox events to Recent Activity.
+	idem := idempotency.NewPGStore(pool)
+	events := outbox.NewPGStore(pool)
+	relay := outbox.NewRelay(db.Pool{Pool: pool}, events, log, activityMod.Projector())
+	runner := jobs.New(log, jobs.PGLocks{Pool: pool})
+	runner.Add(coreJobs(relay, dispatchMod, chatMod, func(ctx context.Context) error {
+		now := time.Now()
+		if _, err := events.Purge(ctx, now, 1000); err != nil {
+			return err
+		}
+		_, err := idem.Purge(ctx, now, 1000)
+		return err
+	})...)
+
 	e := newServer(deps{
 		log:            log,
 		pool:           pool,
@@ -147,7 +164,7 @@ func run() error {
 		tokens:         tokens,
 		contract:       contract,
 		objects:        objects,
-		idem:           idempotency.NewPGStore(pool),
+		idem:           idem,
 		profileGuard:   profileMod.RequireComplete(),
 		approvedDriver: profileMod.RequireApprovedDriver(),
 		can:            identityMod.RequirePermission,
@@ -155,6 +172,15 @@ func run() error {
 	}, identityMod, profileMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod, chatMod)
 
 	srv := httpx.Server(cfg.HTTPAddr, e)
+	if cfg.JobsEnabled {
+		jobsCtx, stopJobs := context.WithCancel(ctx)
+		wait := runner.Start(jobsCtx)
+		defer func() { // on any return: stop the jobs and let runs in flight finish before the pool closes
+			stopJobs()
+			wait()
+		}()
+		log.Info("background jobs started", "jobs", runner.Names())
+	}
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("core-api listening", "addr", cfg.HTTPAddr, "env", cfg.Env)

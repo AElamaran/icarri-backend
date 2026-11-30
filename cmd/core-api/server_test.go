@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"encoding/json"
 	"io"
@@ -31,8 +32,11 @@ import (
 	"github.com/icarri/icarri-backend/internal/payments/paymentstest"
 	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/authn"
+	"github.com/icarri/icarri-backend/internal/platform/db"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
+	"github.com/icarri/icarri-backend/internal/platform/jobs"
 	"github.com/icarri/icarri-backend/internal/platform/logx"
+	"github.com/icarri/icarri-backend/internal/platform/outbox"
 	"github.com/icarri/icarri-backend/internal/platform/pii"
 	"github.com/icarri/icarri-backend/internal/platform/ratelimit"
 	"github.com/icarri/icarri-backend/internal/platform/reqctx"
@@ -63,6 +67,8 @@ type app struct {
 	dispatch *dispatchtest.Repository
 	activity *activitytest.Repository
 	chat     *chattest.Repository
+	events   *outbox.Memory // outbox events from trips and dispatch
+	jobs     *jobs.Runner
 	audit    *audit.Memory // staff actions
 }
 
@@ -121,11 +127,18 @@ func newApp(t *testing.T) *app {
 	activityMod := activity.NewWithRepository(activityRepo, activity.Deps{Profiles: profMod, Trips: tripsMod, Dispatch: dispatchMod,
 		Payments: wallet.NewPaymentsClient(pay.Client(), pay.URL, paymentstest.Token), Log: log})
 
+	// The jobs run on demand (a.runJob) over one in-memory outbox the modules write to.
+	events := &outbox.Memory{}
+	tripsRepo.Events, dispatchRepo.Events = events, events
+	relay := outbox.NewRelay(db.NoTx{}, events, log, activityMod.Projector())
+	runner := jobs.New(log, &jobs.MemoryLocks{})
+	runner.Add(coreJobs(relay, dispatchMod, chatMod, func(context.Context) error { return nil })...)
+
 	e := newServer(deps{log: log, tokens: tokens, contract: k, profileGuard: profMod.RequireComplete(),
 		approvedDriver: profMod.RequireApprovedDriver(), can: idMod.RequirePermission, active: idMod.RequireActive()},
 		idMod, profMod, fleetMod, walletMod, tripsMod, dispatchMod, reviewsMod, activityMod, chatMod)
 	return &app{e: e, tokens: tokens, contract: k, idRepo: idRepo, objects: objects, payments: pay,
-		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, chat: chatRepo, audit: rec}
+		profiles: profRepo, fleet: fleetRepo, trips: tripsRepo, dispatch: dispatchRepo, activity: activityRepo, chat: chatRepo, audit: rec, events: events, jobs: runner}
 }
 
 // call sends a request and checks the response against the contract.
@@ -319,5 +332,13 @@ func TestHealthAndGroupGuards(t *testing.T) {
 		if got := get(c.path, c.token); got != c.want {
 			t.Errorf("GET %s: %d, want %d", c.path, got, c.want)
 		}
+	}
+}
+
+// runJob runs one background job now, as the runner would.
+func (a *app) runJob(t *testing.T, name string) {
+	t.Helper()
+	if ran, err := a.jobs.RunOnce(context.Background(), name); err != nil || !ran {
+		t.Fatalf("job %s: ran %v, %v", name, ran, err)
 	}
 }

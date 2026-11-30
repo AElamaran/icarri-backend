@@ -1,7 +1,7 @@
 # HOME: Home screens and recent activity
 
-- **Status:** Built (activity module). Recent Activity is read from `activity.feed_items`, which
-  stays empty until the outbox relay projects events into it (background jobs step).
+- **Status:** Built (activity module). Recent Activity is read from `activity.feed_items`, which the
+  outbox relay fills from events within seconds ([JOBS](background-jobs.md) lists the item types).
 - **Area:** shared (customer and driver modes)
 - **Prototype screens:** Home (welcome, role, wallet, service tiles, Recent Activity, header icons)
 - **Modules:** activity, trips, dispatch, payments (via the Core API)

@@ -43,6 +43,7 @@ type Config struct {
 
 	CoreDatabaseURL string
 	RedisURL        string
+	JobsEnabled     bool // run background jobs in this instance (ADR 0008)
 
 	Auth        Auth
 	Crypto      Crypto
@@ -129,6 +130,9 @@ func Load(getenv func(string) string) (Config, error) {
 		RedisURL:        r.str("REDIS_URL", "redis://localhost:6379/0"),
 	}
 	c.LogLevel = r.level("LOG_LEVEL", slog.LevelInfo)
+	jobsOn := r.str("JOBS_ENABLED", "true")
+	r.check(jobsOn == "true" || jobsOn == "false", "JOBS_ENABLED must be true or false")
+	c.JobsEnabled = jobsOn == "true"
 
 	defaultOTP := OTPBypass
 	if c.Env == EnvStaging || c.Env == EnvProduction {

@@ -5,6 +5,7 @@ package servicetest
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"sort"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/dispatch/internal/repository"
+	"github.com/icarri/icarri-backend/internal/platform/outbox"
 )
 
 // Repository is an in-memory dispatch repository.
@@ -22,6 +24,7 @@ type Repository struct {
 	requests map[uuid.UUID]*repository.Request
 	offers   []*repository.Offer
 	Outbox   []string
+	Events   *outbox.Memory   // when set, events also go here for the relay (end-to-end tests)
 	Now      func() time.Time // the clock for "last seen" and offer times
 }
 
@@ -331,11 +334,42 @@ func (r *Repository) RespondOffer(_ context.Context, id uuid.UUID, to string, qu
 	return repository.ErrStale
 }
 
-func (r *Repository) Emit(_ context.Context, _ string, _ uuid.UUID, eventType string, _ any) error {
+func (r *Repository) Emit(_ context.Context, aggregateType string, id uuid.UUID, eventType string, payload any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.Outbox = append(r.Outbox, eventType)
+	if r.Events != nil {
+		r.Events.Add("dispatch", aggregateType, id, eventType, raw)
+	}
 	return nil
+}
+
+func (r *Repository) StaleShifts(_ context.Context, seenBefore time.Time, limit int) ([]repository.Shift, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []repository.Shift
+	for _, s := range r.shifts {
+		if s.closed == "" && s.LastSeenAt.Before(seenBefore) && len(out) < limit {
+			out = append(out, s.Shift)
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) SearchingRequests(_ context.Context, limit int) ([]uuid.UUID, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []uuid.UUID
+	for _, q := range r.requests {
+		if q.Status == "SEARCHING" && len(out) < limit {
+			out = append(out, q.ID)
+		}
+	}
+	return out, nil
 }
 
 // OfferStatuses returns the statuses of a request's offers by driver (tests).

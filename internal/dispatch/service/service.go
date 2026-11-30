@@ -1,10 +1,10 @@
 // Package service holds the dispatch module's business rules: drivers going online (spec TRIP),
 // and on-demand ride requests offered to nearby online drivers until one accepts (spec REQ).
 //
-// There is no background worker yet, so time-based steps happen when someone looks: a shift
-// without a heartbeat for 3 minutes closes when read, and a request is refreshed (stale offers
-// expire, the next nearest drivers get offers, a request past its 10 minutes ends) whenever its
-// customer or a nearby driver polls. A worker can later call the same Refresh on a timer.
+// Time-based steps happen when someone looks and on a timer: a shift without a heartbeat for 3
+// minutes closes when read, and a request is refreshed (stale offers expire, the next nearest
+// drivers get offers, a request past its 10 minutes ends) whenever its customer or a nearby driver
+// polls. The dispatch.sweep job (Sweep) does both every few seconds for everyone else.
 package service
 
 import (
@@ -34,6 +34,7 @@ type Repository interface {
 	CreateShift(ctx context.Context, driverID, vehicleID uuid.UUID, at repository.Point) (repository.Shift, error)
 	MoveShift(ctx context.Context, shiftID uuid.UUID, at repository.Point) error
 	CloseShift(ctx context.Context, shift repository.Shift, reason string) error
+	StaleShifts(ctx context.Context, seenBefore time.Time, limit int) ([]repository.Shift, error)
 	NearbyShifts(ctx context.Context, at repository.Point, radiusM int, seenSince time.Time, exclude []uuid.UUID, limit int) ([]repository.Candidate, error)
 
 	CreateRequest(ctx context.Context, n repository.NewRequest) (uuid.UUID, error)
@@ -42,6 +43,7 @@ type Repository interface {
 	RequestByKey(ctx context.Context, customerID uuid.UUID, key string) (repository.Request, error)
 	SearchingNear(ctx context.Context, at repository.Point, limit int) ([]uuid.UUID, error)
 	SearchingRequest(ctx context.Context, customerID uuid.UUID) (repository.Request, error)
+	SearchingRequests(ctx context.Context, limit int) ([]uuid.UUID, error)
 	EndRequest(ctx context.Context, id uuid.UUID, to string, accepted *repository.Accepted, reason *string) error
 
 	Offers(ctx context.Context, requestID uuid.UUID) ([]repository.Offer, error)
