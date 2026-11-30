@@ -238,3 +238,15 @@ func (r *Repository) UpdatePlace(_ context.Context, id int32, f repository.Place
 	}
 	return repository.ErrNotFound
 }
+
+func (r *Repository) UnpaidBookings(_ context.Context, customerID uuid.UUID) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, b := range r.bookings {
+		if b.CustomerID == customerID && b.Status == "COMPLETED" && (b.PaymentStatus == "PENDING" || b.PaymentStatus == "FAILED") {
+			n++
+		}
+	}
+	return n, nil
+}

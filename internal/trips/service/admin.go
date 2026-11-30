@@ -30,6 +30,7 @@ type AdminRepository interface {
 	AcknowledgeSOS(ctx context.Context, id, staff uuid.UUID) error
 	ResolveSOS(ctx context.Context, id uuid.UUID, outcome, notes string, staff uuid.UUID) error
 
+	UnpaidBookings(ctx context.Context, customerID uuid.UUID) (int, error)
 	AdminPlaces(ctx context.Context, query *string, after int32, limit int) ([]repository.AdminPlace, error)
 	AdminPlace(ctx context.Context, id int32) (repository.AdminPlace, error)
 	PlaceAncestors(ctx context.Context, id int32) ([]int32, error)
@@ -488,4 +489,31 @@ func (s *Service) UpdatePlace(ctx context.Context, id int32, f PlaceFields) (Adm
 		return s.deps.Audit.Record(ctx, audit.Entry{Action: "place.update", TargetType: "PLACE", TargetID: strconv.Itoa(int(id)), Before: before, After: out})
 	})
 	return out, err
+}
+
+// DeletionBlocker says why the account can't be deleted yet: a live booking, trips scheduled or
+// under way, or a ride not paid for. "" when nothing holds it up.
+func (s *Service) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
+	bookings, err := s.repo.CustomerBookings(ctx, userID, true, nil, 1)
+	if err != nil {
+		return "", err
+	}
+	if len(bookings) > 0 {
+		return "You have an active booking. Cancel it or finish the ride first.", nil
+	}
+	trips, err := s.repo.DriverTrips(ctx, userID, true, nil, 1)
+	if err != nil {
+		return "", err
+	}
+	if len(trips) > 0 {
+		return "You have trips scheduled or under way. Cancel or finish them first.", nil
+	}
+	unpaid, err := s.repo.UnpaidBookings(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	if unpaid > 0 {
+		return "You have a ride that isn't paid for yet. Pay for it first.", nil
+	}
+	return "", nil
 }

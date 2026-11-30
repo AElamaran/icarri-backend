@@ -49,27 +49,42 @@ type Deps struct {
 	Tokens *authn.Tokens
 	Limits ratelimit.Counter
 	Log    *slog.Logger
-	Audit  audit.Reader // the Core API's audit log, for the admin audit view
+	Audit  audit.Store // the Core API's audit log: account deletions, and the admin audit view
 }
 
 // Module is the identity module: wiring and its public API.
 type Module struct {
-	svc   *service.Service
-	me    MeFunc
-	audit *service.AuditLog
+	svc      *service.Service
+	me       MeFunc
+	audit    *service.AuditLog
+	deletion *service.Deletion
 }
 
 // New wires the module on PostgreSQL.
 func New(d Deps) *Module {
-	repo := repository.New(d.Pool)
-	return &Module{svc: service.New(d.Config, db.Pool{Pool: d.Pool}, repo, d.PII, d.Tokens, d.Limits, d.Log), audit: service.NewAuditLog(d.Audit)}
+	return wire(db.Pool{Pool: d.Pool}, repository.New(d.Pool), d)
+}
+
+func wire(tx db.Transactor, repo Repository, d Deps) *Module {
+	return &Module{
+		svc:      service.New(d.Config, tx, repo, d.PII, d.Tokens, d.Limits, d.Log),
+		audit:    service.NewAuditLog(d.Audit),
+		deletion: service.NewDeletion(tx, repo, d.Audit, d.Config.DeletionGrace),
+	}
 }
 
 // NewWithRepository wires the module on the given repository without database transactions
 // (end-to-end tests with an in-memory repository).
 func NewWithRepository(d Deps, repo Repository) *Module {
-	return &Module{svc: service.New(d.Config, db.NoTx{}, repo, d.PII, d.Tokens, d.Limits, d.Log), audit: service.NewAuditLog(d.Audit)}
+	return wire(db.NoTx{}, repo, d)
 }
+
+// DeletionBlocker is a module that can hold up an account deletion (trips, dispatch, wallet).
+type DeletionBlocker = service.DeletionBlocker
+
+// UseDeletionBlockers sets the modules that can hold up an account deletion; they depend on
+// identity, so they are linked later.
+func (m *Module) UseDeletionBlockers(b ...DeletionBlocker) { m.deletion.UseBlockers(b...) }
 
 // Names gives people's full names (the profile module).
 type Names = service.Names
@@ -88,6 +103,7 @@ func (m *Module) UseMe(f MeFunc) { m.me = f }
 func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc, func() handler.MeFunc { return m.me }).Register(g)
 	handler.NewAudit(m.audit).Register(g)
+	handler.NewAccount(m.deletion).Register(g)
 }
 
 // RequirePermission refuses admin routes to staff without the permission (403 forbidden,

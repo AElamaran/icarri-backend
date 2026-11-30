@@ -181,6 +181,11 @@ func (s *Service) signInTx(ctx context.Context, in SignIn, out *Session) error {
 		if err := s.repo.RecordSignIn(ctx, user.ID); err != nil {
 			return err
 		}
+		if user.Status == "PENDING_DELETION" { // signing in again cancels the deletion (PROF-09)
+			if err := s.repo.CancelDeletionRequests(ctx, user.ID); err != nil {
+				return err
+			}
+		}
 
 		roles, err := s.repo.ActiveRoles(ctx, user.ID)
 		if err != nil {

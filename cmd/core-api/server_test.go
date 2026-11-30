@@ -108,6 +108,7 @@ func newApp(t *testing.T) *app {
 	dispatchRepo := dispatchtest.NewRepository()
 	dispatchMod := dispatch.NewWithRepository(dispatch.DefaultConfig(), dispatchRepo, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profMod})
 	profMod.UseShifts(dispatchMod)
+	idMod.UseDeletionBlockers(tripsMod, dispatchMod, walletMod)
 	reviewsMod := reviews.NewWithRepository(reviewstest.NewRepository(), tripsMod, profMod)
 	tripsMod.UseRatings(reviewsMod)
 	activityRepo := activitytest.NewRepository()

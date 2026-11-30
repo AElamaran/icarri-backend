@@ -38,6 +38,7 @@ type Repository interface {
 	service.Repository
 	service.OnboardingRepository
 	service.AdminRepository
+	service.ExtrasRepository
 }
 
 // StaffAccounts is what the staff screens need from the identity module.
@@ -71,6 +72,7 @@ type Module struct {
 	svc        *service.Service
 	onboarding *service.Onboarding
 	admin      *service.Admin
+	extras     *service.Extras
 }
 
 // staffAccounts adapts identity's accounts and errors to the staff side's.
@@ -133,6 +135,7 @@ func wire(tx db.Transactor, repo Repository, d Deps) *Module {
 	return &Module{
 		svc:        service.New(tx, repo, d.Accounts),
 		onboarding: service.NewOnboarding(tx, repo, d.Cipher, d.Uploads, d.Vehicles),
+		extras:     service.NewExtras(tx, repo, d.Cipher),
 		admin: service.NewAdmin(tx, repo, service.AdminDeps{
 			Accounts: staffAccounts{d.Staff}, Fleet: fleetFiles{d.Fleet}, Downloads: d.Downloads, Audit: d.Audit,
 		}),
@@ -144,6 +147,7 @@ func (m *Module) Register(g httpx.Groups) {
 	handler.New(m.svc).Register(g)
 	handler.NewOnboarding(m.onboarding).Register(g)
 	handler.NewAdmin(m.admin).Register(g)
+	handler.NewExtras(m.extras).Register(g)
 }
 
 // Shifts takes a suspended driver offline (the dispatch module).

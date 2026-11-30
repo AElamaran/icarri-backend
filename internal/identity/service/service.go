@@ -27,6 +27,7 @@ type Config struct {
 	AppRefreshTTL   time.Duration // lifetime of one refresh token
 	StaffSessionTTL time.Duration
 	StaffRefreshTTL time.Duration
+	DeletionGrace   time.Duration // how long a deletion request waits; 0 means 30 days
 }
 
 // Repository is the storage the service needs. internal/repository implements it on PostgreSQL;
@@ -56,6 +57,8 @@ type Repository interface {
 	StaffUsers(ctx context.Context, ids []uuid.UUID) ([]repository.StaffUser, error)
 	UserStatus(ctx context.Context, id uuid.UUID) (string, error)
 	SessionState(ctx context.Context, userID, sessionID uuid.UUID) (string, bool, error)
+	CreateDeletionRequest(ctx context.Context, userID uuid.UUID, dueAt time.Time) error
+	CancelDeletionRequests(ctx context.Context, userID uuid.UUID) error
 	SetUserStatus(ctx context.Context, id uuid.UUID, from, to string, reason *string) error
 	RevokeUserSessions(ctx context.Context, userID uuid.UUID, reason string) error
 }

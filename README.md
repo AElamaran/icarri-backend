@@ -30,7 +30,8 @@ built from, and the design documents.
 | Admin API: users and suspension, trip and booking lookup, cancelling trips, SOS queue | Done ([internal/profile](internal/profile), [internal/trips](internal/trips), [internal/identity](internal/identity)) |
 | Admin API: payouts with two approvers, account verification, refunds, commission rules | Done ([internal/wallet](internal/wallet), [internal/payments](internal/payments)) |
 | Admin API: places and vehicle types, the audit log across both databases | Done ([internal/trips](internal/trips), [internal/fleet](internal/fleet), [internal/identity](internal/identity)) |
-| Chat, profile extras (addresses, emergency contacts, deletion), legal documents, background jobs | Next |
+| Saved addresses, emergency contacts, account deletion requests, legal documents | Done ([internal/profile](internal/profile), [internal/identity](internal/identity)) |
+| Chat, background jobs (outbox relay, expiries, weekly payouts, anonymising deleted accounts) | Next |
 | Notifications, Realtime services | Later; not needed to run locally |
 
 ## Layout

@@ -104,3 +104,48 @@ func TestStaffQueriesAgainstPostgres(t *testing.T) {
 		t.Fatalf("reason kept after reactivation: %+v", users[0])
 	}
 }
+
+// TestDeletionRequestsAgainstPostgres records a deletion request and cancels it on sign-in.
+func TestDeletionRequestsAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	tx := db.Pool{Pool: pool}
+	ctx := context.Background()
+	user := uuid.New()
+	err := tx.InTx(ctx, func(ctx context.Context) error {
+		if err := repo.CreateUser(ctx, repository.NewUser{ID: user, PhoneEnc: []byte{1}, PhoneBidx: []byte("bidx-delete"), PhoneHint: "+94 77 ••• 0801", Language: "en"}); err != nil {
+			return err
+		}
+		if err := repo.SetUserStatus(ctx, user, "ACTIVE", "PENDING_DELETION", nil); err != nil {
+			return err
+		}
+		return repo.CreateDeletionRequest(ctx, user, time.Now().Add(30*24*time.Hour))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := func() string {
+		var s string
+		if err := pool.QueryRow(ctx, `SELECT status FROM identity.data_subject_requests WHERE user_id = $1 AND request_type = 'DELETE'`, user).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if s := status(); s != "RECEIVED" {
+		t.Fatalf("request: %s", s)
+	}
+	if err := tx.InTx(ctx, func(ctx context.Context) error {
+		if err := repo.RecordSignIn(ctx, user); err != nil {
+			return err
+		}
+		return repo.CancelDeletionRequests(ctx, user)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if s := status(); s != "REJECTED" {
+		t.Fatalf("after signing in: %s", s)
+	}
+	if st, _ := repo.UserStatus(ctx, user); st != "ACTIVE" {
+		t.Fatalf("user: %s", st)
+	}
+}

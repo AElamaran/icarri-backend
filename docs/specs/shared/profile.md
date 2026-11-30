@@ -1,6 +1,8 @@
 # PROF: Profile, addresses, emergency contacts, account
 
-- **Status:** Ready
+- **Status:** Built (identity and profile modules): profile and name completion, driver application,
+  saved addresses, emergency contacts, account deletion requests. Anonymising accounts after the
+  grace period comes with background jobs.
 - **Area:** shared
 - **Prototype screens:** Profile (header, Account switch, Settings, Log Out)
 - **Modules:** profile, identity
@@ -45,7 +47,9 @@ can delete their account (required by the app stores).
 - Up to 10 saved addresses (one per HOME / WORK kind) and up to 3 emergency contacts.
 - Deletion: allowed when the user has no active booking, trip, request or unpaid amount; the account
   becomes `PENDING_DELETION`, sessions end, and it is anonymised after 30 days (configurable) unless the
-  user signs in again to cancel.
+  user signs in again to cancel. "Unpaid" means a completed ride not paid for, or commission owed on
+  cash rides; an online driver must go offline first. Money the platform owes the user (wallet
+  balance, unpaid earnings) does not block it yet (open question 10).
 
 ## Acceptance criteria
 

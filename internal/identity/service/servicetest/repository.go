@@ -19,14 +19,15 @@ import (
 
 // Repository is an in-memory identity repository for tests.
 type Repository struct {
-	mu       sync.Mutex
-	Users    map[uuid.UUID]*User
-	ByPhone  map[string]uuid.UUID
-	Roles    map[uuid.UUID][]string
-	Sessions map[uuid.UUID]*Session
-	Tokens   map[string]*repository.RefreshToken // by hash hex
-	Legal    []repository.LegalVersion
-	Consents map[uuid.UUID][]uuid.UUID
+	mu        sync.Mutex
+	Users     map[uuid.UUID]*User
+	ByPhone   map[string]uuid.UUID
+	Roles     map[uuid.UUID][]string
+	Sessions  map[uuid.UUID]*Session
+	Tokens    map[string]*repository.RefreshToken // by hash hex
+	Legal     []repository.LegalVersion
+	Consents  map[uuid.UUID][]uuid.UUID
+	Deletions []DeletionRequest
 }
 
 // User is a stored user.
@@ -61,8 +62,10 @@ func NewRepository() *Repository {
 		Users: map[uuid.UUID]*User{}, ByPhone: map[string]uuid.UUID{}, Roles: map[uuid.UUID][]string{},
 		Sessions: map[uuid.UUID]*Session{}, Tokens: map[string]*repository.RefreshToken{}, Consents: map[uuid.UUID][]uuid.UUID{},
 		Legal: []repository.LegalVersion{
-			{ID: uuid.New(), DocType: "TERMS", Version: "2026-11"},
-			{ID: uuid.New(), DocType: "PRIVACY", Version: "2026-11"},
+			{ID: uuid.New(), DocType: "TERMS", Version: "2026-11", URL: "https://icarri.lk/legal/terms/2026-11",
+				EffectiveAt: time.Date(2026, 10, 31, 18, 30, 0, 0, time.UTC)}, // 1 November in Sri Lanka
+			{ID: uuid.New(), DocType: "PRIVACY", Version: "2026-11", URL: "https://icarri.lk/legal/privacy/2026-11",
+				EffectiveAt: time.Date(2026, 10, 31, 18, 30, 0, 0, time.UTC)},
 		},
 	}
 }

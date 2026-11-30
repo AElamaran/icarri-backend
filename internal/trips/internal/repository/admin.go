@@ -252,3 +252,12 @@ func (r *Repository) UpdatePlace(ctx context.Context, id int32, f PlaceFields) e
 
 // likeEscape escapes LIKE wildcards in user input (likePrefix without the trailing %).
 func likeEscape(s string) string { return strings.TrimSuffix(likePrefix(s), "%") }
+
+// UnpaidBookings counts the customer's completed bookings not paid for yet.
+func (r *Repository) UnpaidBookings(ctx context.Context, customerID uuid.UUID) (int, error) {
+	var n int
+	err := db.Q(ctx, r.pool).QueryRow(ctx, `
+		SELECT count(*) FROM trips.bookings
+		 WHERE customer_user_id = $1 AND status = 'COMPLETED' AND payment_status IN ('PENDING', 'FAILED')`, customerID).Scan(&n)
+	return n, err
+}

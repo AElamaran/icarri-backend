@@ -123,5 +123,8 @@ Database tests need `TEST_DATABASE_ADMIN_URL`; see [db/README.md](db/README.md).
 - Done: admin reference data (places in trips, vehicle types in fleet; `role.grant`) and the audit
   log (identity merges `platform/audit` reads of both databases, Payments' through wallet; subject
   types are upper case). The admin API is complete.
-- Next: chat, profile extras (addresses, emergency contacts, deletion request), legal documents,
-  background jobs (outbox relay into activity, expiries, weekly payouts).
+- Done: saved addresses and emergency contacts (profile; per-user limits under the profile lock),
+  account deletion requests (identity asks trips, dispatch and wallet through `DeletionBlocker`;
+  signing in again cancels) and legal documents.
+- Next: chat, then background jobs (outbox relay into activity, expiries, weekly payouts,
+  anonymising deleted accounts).

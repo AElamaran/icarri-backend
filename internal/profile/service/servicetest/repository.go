@@ -25,6 +25,8 @@ type Repository struct {
 
 	// Staff review.
 	metas map[uuid.UUID]*driverMeta
+
+	extras *extras // saved addresses and emergency contacts
 }
 
 // NewRepository returns an empty repository.

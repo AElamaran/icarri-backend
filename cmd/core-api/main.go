@@ -128,6 +128,8 @@ func run() error {
 	tripsMod := trips.New(pool, trips.Deps{Vehicles: fleetMod, People: profileMod, Phones: identityMod, Payments: paymentsClient, Audit: auditLog})
 	dispatchMod := dispatch.New(pool, dispatch.Deps{Vehicles: fleetMod, Trips: tripsMod, People: profileMod})
 	profileMod.UseShifts(dispatchMod) // suspending a driver takes them offline
+	// An account isn't deleted while a booking, trip, ride request, shift or debt is open.
+	identityMod.UseDeletionBlockers(tripsMod, dispatchMod, walletMod)
 	// Reviews reads bookings from trips, and trips shows ratings from reviews, so they are linked
 	// after both exist.
 	reviewsMod := reviews.New(pool, tripsMod, profileMod)

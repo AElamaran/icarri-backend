@@ -90,3 +90,19 @@ func (r *Repository) RevokeUserSessions(ctx context.Context, userID uuid.UUID, r
 		 WHERE user_id = $1 AND revoked_at IS NULL`, userID, reason)
 	return err
 }
+
+// CreateDeletionRequest records a PDPA request to delete the account, due at the time.
+func (r *Repository) CreateDeletionRequest(ctx context.Context, userID uuid.UUID, dueAt time.Time) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		INSERT INTO identity.data_subject_requests (user_id, request_type, status, due_at) VALUES ($1, 'DELETE', 'RECEIVED', $2)`, userID, dueAt)
+	return err
+}
+
+// CancelDeletionRequests closes the user's open deletion requests: they signed in again.
+func (r *Repository) CancelDeletionRequests(ctx context.Context, userID uuid.UUID) error {
+	_, err := db.Q(ctx, r.pool).Exec(ctx, `
+		UPDATE identity.data_subject_requests
+		   SET status = 'REJECTED', completed_at = now(), notes = 'Cancelled: the user signed in again.'
+		 WHERE user_id = $1 AND request_type = 'DELETE' AND status IN ('RECEIVED', 'VERIFIED')`, userID)
+	return err
+}

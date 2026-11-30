@@ -85,3 +85,28 @@ func (m *Repository) SessionState(_ context.Context, userID, sessionID uuid.UUID
 	s, ok := m.Sessions[sessionID]
 	return u.Status, ok && s.UserID == userID && s.Revoked == "" && time.Now().Before(s.ExpiresAt), nil
 }
+
+// DeletionRequest is a recorded account deletion request (tests read them).
+type DeletionRequest struct {
+	UserID uuid.UUID
+	DueAt  time.Time
+	Status string // RECEIVED, or REJECTED once the user signed in again
+}
+
+func (m *Repository) CreateDeletionRequest(_ context.Context, userID uuid.UUID, dueAt time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Deletions = append(m.Deletions, DeletionRequest{UserID: userID, DueAt: dueAt, Status: "RECEIVED"})
+	return nil
+}
+
+func (m *Repository) CancelDeletionRequests(_ context.Context, userID uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.Deletions {
+		if m.Deletions[i].UserID == userID && m.Deletions[i].Status == "RECEIVED" {
+			m.Deletions[i].Status = "REJECTED"
+		}
+	}
+	return nil
+}

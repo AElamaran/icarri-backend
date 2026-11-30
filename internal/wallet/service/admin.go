@@ -229,3 +229,16 @@ func (s *Service) AuditEntries(ctx context.Context, f audit.Filter, before *audi
 	}
 	return out, nil
 }
+
+// DeletionBlocker says why the account can't be deleted yet: commission owed on cash rides.
+// "" when nothing is owed.
+func (s *Service) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
+	e, err := s.Earnings(ctx, userID, "")
+	if err != nil {
+		return "", err
+	}
+	if e.GetCashCommissionOwed().GetAmountCents() > 0 {
+		return "You owe commission on cash rides. Contact support to settle it first.", nil
+	}
+	return "", nil
+}

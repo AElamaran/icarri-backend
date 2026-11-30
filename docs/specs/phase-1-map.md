@@ -130,3 +130,6 @@ commission rules, reference data and the audit log. Stage L.
 9. **Phone search in admin URLs?** `GET /v1/admin/drivers?query=` and `/v1/admin/users?query=` take
    an exact phone number in the query string. Our request log records only the route, but proxies
    may log full URLs. Alternative: a POST search with the number in the body.
+10. **Deleting an account that holds money?** A wallet balance or earnings not yet paid out don't
+    block a deletion request today. Alternative: refuse until they are paid out, or pay them out as
+    part of anonymising.

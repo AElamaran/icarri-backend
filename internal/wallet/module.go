@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	"github.com/icarri/icarri-backend/internal/platform/audit"
 	"github.com/icarri/icarri-backend/internal/platform/httpx"
@@ -39,4 +40,9 @@ func (m *Module) Register(g httpx.Groups) { handler.New(m.svc).Register(g) }
 // merges them with the Core API's).
 func (m *Module) AuditEntries(ctx context.Context, f audit.Filter, before *audit.Cursor, limit int) ([]audit.Stored, error) {
 	return m.svc.AuditEntries(ctx, f, before, limit)
+}
+
+// DeletionBlocker says why the account can't be deleted yet (identity asks before a deletion).
+func (m *Module) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
+	return m.svc.DeletionBlocker(ctx, userID)
 }

@@ -131,3 +131,8 @@ func (m *Module) DriverTrip(ctx context.Context, driverID, tripID uuid.UUID) (ap
 	}
 	return handler.DriverTripAPI(t), nil
 }
+
+// DeletionBlocker says why the account can't be deleted yet (identity asks before a deletion).
+func (m *Module) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
+	return m.svc.DeletionBlocker(ctx, userID)
+}

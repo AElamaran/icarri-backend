@@ -63,3 +63,23 @@ func (m *Module) ActiveRequest(ctx context.Context, customerID uuid.UUID) (*api.
 func (m *Module) DriverState(ctx context.Context, driverID uuid.UUID) (online bool, pendingOffers int, err error) {
 	return m.svc.DriverState(ctx, driverID)
 }
+
+// DeletionBlocker says why the account can't be deleted yet: a ride request still searching, or
+// the driver online. "" when nothing holds it up (identity asks before a deletion).
+func (m *Module) DeletionBlocker(ctx context.Context, userID uuid.UUID) (string, error) {
+	req, err := m.ActiveRequest(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	if req != nil {
+		return "You are looking for a ride. Cancel the request first.", nil
+	}
+	online, _, err := m.DriverState(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	if online {
+		return "You are online. Go offline first.", nil
+	}
+	return "", nil
+}

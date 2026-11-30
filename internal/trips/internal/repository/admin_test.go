@@ -176,3 +176,43 @@ func TestPlacesAgainstPostgres(t *testing.T) {
 		t.Fatalf("after the last: %+v", page)
 	}
 }
+
+// TestUnpaidBookingsAgainstPostgres counts completed bookings without a payment.
+func TestUnpaidBookingsAgainstPostgres(t *testing.T) {
+	pool := dbtest.Core(t)
+	repo := repository.New(pool)
+	ctx := context.Background()
+	customer := uuid.New()
+	if n, err := repo.UnpaidBookings(ctx, customer); err != nil || n != 0 {
+		t.Fatalf("none: %d %v", n, err)
+	}
+	start := time.Now().Add(2 * time.Hour).UTC()
+	err := db.Pool{Pool: pool}.InTx(ctx, func(ctx context.Context) error {
+		trip, err := repo.CreateTrip(ctx, repository.NewTrip{
+			Ref: "TR-" + uuid.NewString()[:8], DriverID: uuid.New(), VehicleID: uuid.New(), VehicleType: "CAR", VehicleName: "Toyota Axio",
+			PlateNo: "WP CAR-8001", Origin: repository.Endpoint{Label: "Colombo", Lat: 6.9, Lng: 79.85},
+			Destination: repository.Endpoint{Label: "Negombo", Lat: 7.2, Lng: 79.83}, DepartureAt: start, EstArrivalAt: start.Add(time.Hour),
+			Price: 120000, Currency: "LKR", Seats: []repository.Seat{{No: 1, Label: "1", Row: 1, Col: 1, Bookable: true}},
+		})
+		if err != nil {
+			return err
+		}
+		id, err := repo.CreateBooking(ctx, repository.NewBooking{Ref: "BK-" + uuid.NewString()[:8], TripID: trip, CustomerID: customer,
+			SeatNos: []int{1}, Price: 120000, Currency: "LKR", PaymentMethod: "CASH", IdempotencyKey: uuid.NewString()})
+		if err != nil {
+			return err
+		}
+		for _, to := range []string{"ONBOARD", "COMPLETED"} {
+			if err := repo.SetBookingStatus(ctx, id, repository.Change{From: []string{"CONFIRMED", "ONBOARD"}, To: to}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := repo.UnpaidBookings(ctx, customer); err != nil || n != 1 {
+		t.Fatalf("one unpaid: %d %v", n, err)
+	}
+}
