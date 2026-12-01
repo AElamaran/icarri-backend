@@ -11,6 +11,13 @@
             "command": "gofmt -w .",
             "timeout": 30,
             "statusMessage": "Formatting Go code"
+          },
+          {
+            "type": "command",
+            "if": "Write(**/*.go)",
+            "command": "gofmt -w .",
+            "timeout": 30,
+            "statusMessage": "Formatting Go code"
           }
         ]
       }

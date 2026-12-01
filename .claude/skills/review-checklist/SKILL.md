@@ -24,8 +24,10 @@ plainly when a section has nothing to report.
 
 - [ ] No secrets, keys, tokens or real personal data in code, tests, fixtures, logs or the PR text.
 - [ ] Caller identity comes from the session, never from the request body or query string.
-- [ ] Inputs are validated; SQL is parameterised (sqlc); no string-built queries.
-- [ ] Personal data is stored encrypted (`*_enc` / `*_bidx` / `*_hint`) and never logged.
+- [ ] Inputs are validated; SQL is parameterised pgx (ADR 0007); no string-built queries.
+- [ ] Personal data is stored encrypted (`*_enc` / `*_bidx` / `*_hint`) and never logged; a module
+      that stores it implements `Anonymise` and is registered with `UseAnonymisers`.
+- [ ] Staff actions are checked with `g.Can(...)` and recorded in the audit log in the same transaction.
 - [ ] Rate limits on anything that sends an OTP, SMS or email, or that can be enumerated.
 - [ ] New dependencies are needed, pinned and from a trusted source.
 
@@ -36,6 +38,7 @@ plainly when a section has nothing to report.
 - [ ] New tables have audit columns and triggers; new statuses have `CHECK` values and history.
 - [ ] Each new query has a supporting index, and each new index names its query.
 - [ ] Money and booking writes are idempotent; events go through the outbox; consumers de-duplicate.
+- [ ] Background jobs are idempotent and batched, and are listed in `cmd/core-api/jobs.go` (ADR 0008).
 - [ ] No network call to another service inside a database transaction.
 - [ ] Errors are wrapped and returned, not swallowed; failure paths leave data consistent.
 
@@ -43,5 +46,6 @@ plainly when a section has nothing to report.
 
 - [ ] New rules have tests that would fail without the change (Go tests, `rules.sql`, integrity checks).
 - [ ] Refusal cases are tested for each role that must not get access.
-- [ ] `go vet`, `gofmt -l`, `go test ./...` and the JS checks pass in CI.
+- [ ] `go vet`, `gofmt -l`, `go test ./...` pass, and the in-memory repositories mirror any new database rule.
+- [ ] A contract change has a dated line in `contracts/HANDOVER.md` and the bundle is regenerated.
 - [ ] README, `doc.go`, `CLAUDE.md` or the ER diagram are updated where the change affects them.

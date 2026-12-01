@@ -9,7 +9,7 @@ habits apply in icarri-web and icarri-mobile.
 |---|---|---|
 | `CLAUDE.md` (root) | every session | the rules that must never be broken; kept short on purpose |
 | `db/CLAUDE.md` and other nested ones | only when Claude works in that folder | area rules |
-| `.claude/skills/*` | only the one-line description, until used | step-by-step recipes: `spec-feature`, `contract-change`, `api-endpoint`, `db-migration`, `debug-issue`, `review-checklist` |
+| `.claude/skills/*` | only the one-line description, until used | step-by-step recipes: `spec-feature`, `contract-change`, `api-endpoint`, `db-migration`, `debug-issue`, `review-checklist` (icarri-web and icarri-mobile each have `build-screen`) |
 | `internal/<module>/doc.go` | when read | what a module owns, in 20 lines, instead of reading the module |
 | `docs/specs/*` | when read | the exact behaviour to build, with acceptance-criterion ids |
 | `contracts/*` | when read | the exact API |
@@ -18,7 +18,7 @@ habits apply in icarri-web and icarri-mobile.
 ## A good session, step by step
 
 1. **One task per session.** Start fresh (`/clear`) for unrelated work. Old context costs tokens and confuses.
-2. **Point at the source of truth.** "Implement BOOK-01 to BOOK-06 from `docs/specs/customer/booking.md`"
+2. **Point at the source of truth.** "Implement BOOK-01 to BOOK-06 from `docs/specs/customer/find-and-book.md`"
    beats "build booking". Mention exact files with `@path`.
 3. **Plan before big changes.** Use plan mode (Shift+Tab) for anything touching several files; approve the plan, then let it build.
 4. **Let the skill drive.** Say "use the db-migration skill" (or let Claude pick it): the skill holds the checklist so you don't have to.

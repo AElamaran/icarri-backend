@@ -43,7 +43,7 @@ The apps live in two other repositories: **icarri-web** (user web app + admin po
 - **OTP is bypassed for now** ([ADR 0005](docs/adr/0005-otp-bypass-until-sms-provider.md)): with
   `AUTH_OTP_MODE=bypass` a fixed code signs in any phone number. The server must refuse to start with
   bypass on when `APP_ENV=production`; keep the test that proves it.
-- App database roles never run DDL. Use parameterised SQL (sqlc) only.
+- App database roles never run DDL. Use parameterised pgx queries only ([ADR 0007](docs/adr/0007-pgx-queries-and-pinned-tooling.md)).
 - New dependencies need a reason in the pull request. Pin exact versions.
 
 ## Conventions

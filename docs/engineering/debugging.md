@@ -21,13 +21,9 @@ go run ./cmd/core-api 2>&1 | grep 7f3c9a2e            # a service running in you
 
 ## 3. See the whole path as a timeline
 
-Start the optional tracing container, then open Jaeger at <http://localhost:16686> and search by
-trace id. It shows app → Core API → Payments → database, with the time spent in each step.
-*(Core API foundation)*
-
-```bash
-docker compose --profile observability up -d
-```
+**Not wired yet.** The plan is a Jaeger container (<http://localhost:16686>) showing app → Core API →
+Payments → database with the time spent in each step, but the services export no traces yet and
+`compose.yaml` has no tracing container. Until then, follow the `request_id` through both services' logs.
 
 ## 4. Step through the code
 

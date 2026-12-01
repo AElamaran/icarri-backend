@@ -8,6 +8,9 @@ description: Add or change tables, columns, indexes, constraints, triggers or gr
 The migrations in `db/{core,payments}/migrations` are the single source of truth. The design
 rules are in `docs/database/README.md`; read the section for the kind of change before writing SQL.
 
+**The Phase 1 schema is frozen** (CLAUDE.md, rule 8): a migration needs the team's agreement first,
+recorded as an open question in `docs/specs/phase-1-map.md`. Prefer solving it in code.
+
 ## 1. Decide where it goes
 
 - Which module owns the data? Its schema is the only place for the table. Money and ledger data go in
@@ -86,10 +89,13 @@ Checklist for the SQL:
 - Update `<db>/seeds/dev.sql` if screens need sample rows.
 
 ```bash
-cd db && atlas migrate hash --env core          # or payments; commit atlas.sum
-go test ./db/... -count=1                             # needs TEST_DATABASE_ADMIN_URL
-python docs/database/tools/build_erd.py                  # regenerate the ER diagram
+(cd db && atlas migrate hash --env core)        # or payments; commit atlas.sum
+go test ./db/... -count=1                       # needs TEST_DATABASE_ADMIN_URL
+go run ./cmd/devdb reset                        # local databases rebuilt with the new migration and seeds
+python docs/database/tools/build_erd.py         # regenerate the ER diagram
 ```
+
+A new table with personal data also needs the owning module's `Anonymise` to clear it.
 
 ## 5. In the pull request
 

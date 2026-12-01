@@ -15,16 +15,20 @@ Find the cause before changing code. Never fix a symptom by loosening a rule, a 
 
 ## 2. Follow the request (docs/engineering/debugging.md)
 
-1. **Logs:** search for the `request_id`; read only the lines around it.
-2. **Trace:** open it in Jaeger to see which service and step failed or was slow.
-3. **Data:** check the rows involved, their `*_status_history`, `platform.change_log` and, for money,
+1. **Logs:** search for the `request_id`; read only the lines around it. The Core API and Payments
+   log one line per request with it.
+2. **Data:** check the rows involved, their `*_status_history`, `platform.change_log`,
+   `platform.outbox_events` (events not yet relayed, `publish_attempts`, `last_error`) and, for money,
    `db/payments/checks/integrity.sql`.
-4. **Code:** read the owning module's `doc.go`, then only the handler, service and query on the path.
+3. **Code:** read the owning module's `doc.go`, then only the handler, service and query on the path.
+
+Tracing (Jaeger) is planned but not wired yet: there is no trace exporter and no tracing container.
 
 ## 3. Reproduce with a failing test
 
-Write the smallest test that fails for the reported reason: a unit test for logic, a handler test for
-access or validation, a database rule test for an invariant. Run it and confirm it fails **for the
+Write the smallest test that fails for the reported reason: a service test for logic, an end-to-end
+test in `cmd/core-api` (`newApp`, `a.call`) for access, validation or a whole flow, a repository test
+for a query, a `rules.sql` block for a database invariant. Run it and confirm it fails **for the
 right reason**.
 
 ## 4. Fix the cause

@@ -7,13 +7,17 @@ description: Add or change an HTTP endpoint of the Icarri Core API (/v1/auth, /v
 
 ## 1. Pick the audience group
 
-| Caller | Path prefix | Access check (server side, every request) |
-|---|---|---|
-| Anyone | `/v1/auth/*` | none; rate limited per IP and per phone |
-| Any signed-in user | `/v1/me/*` | valid session |
-| Customer mode | `/v1/customer/*` | role `CUSTOMER` |
-| Driver mode | `/v1/driver/*` | role `DRIVER` **and** an approved driver profile |
-| Staff | `/v1/admin/*` | a staff role (`SUPPORT`, `FINANCE`, `ADMIN`, `SUPER_ADMIN`) **and** the endpoint's permission code; separate session audience |
+The groups are built in `cmd/core-api/server.go` (`httpx.Groups`); register routes on them in the
+module's handler.
+
+| Caller | Path prefix | Group | Access check (server side, every request) |
+|---|---|---|---|
+| Anyone | `/v1/auth/*` | `g.Auth` | none; rate limited per IP and per phone |
+| Anyone | `/v1/ref/*` | `g.Ref` | none (public lists) |
+| Any signed-in user | `/v1/me/*` | `g.Me` | valid session, account active (`RequireActive`) |
+| Customer mode | `/v1/customer/*` | `g.Customer` | role `CUSTOMER`, account active, profile complete |
+| Driver mode | `/v1/driver/*` | `g.Driver` | role `DRIVER`, account active, profile complete; most routes also take `g.ApprovedDriver`, except home, onboarding and vehicles |
+| Staff | `/v1/admin/*` | `g.Admin` | a staff session, account active, and `g.Can("<permission>")` on the route |
 
 One mobile app calls both customer and driver groups, but the groups stay separate. Never let a
 customer endpoint take a `driver_id` that the server should derive from the session, or the other way round.
@@ -21,11 +25,10 @@ Read the caller's id from the session, never from the request body.
 
 ## 2. Contract first
 
-- HTTP: edit `contracts/openapi/<group>.yaml`. Money is `{ "amount_cents": int64, "currency": "LKR" }`, times are
-  RFC 3339 UTC, lists use `limit` + `cursor` and return `next_cursor`, errors are RFC 9457 problem details
-  with a stable `code`.
-- Service to service: edit `contracts/proto/msr/<service>/v1/*.proto`. Never reuse a field number.
-- Regenerate the Go server code with `go generate ./...`. The web and mobile repositories regenerate their API clients from the same file, so tell their owners in the pull request.
+Use the `contract-change` skill: edit `contracts/openapi/src/NN-<group>.yaml` (or the proto), bundle,
+validate and regenerate. Money is `{ "amount_cents": int64, "currency": "LKR" }`, times are RFC 3339 UTC,
+lists use `limit` + `cursor` and return `next_cursor`, errors are RFC 9457 problem details with a
+stable `code`. The web and mobile repositories regenerate their API clients from the same file.
 
 ## 3. Implement in the owning module
 
@@ -37,21 +40,39 @@ internal/<module>/
 └── internal/repository/    pgx SQL for this module's schema only (parameters only, ADR 0007)
 ```
 
-- Validate every input at the handler (lengths, enums, ranges, phone format). Reject unknown fields.
-- A write starts a transaction, sets the request context (`internal/platform`) and keeps the
-  transaction short. Never call another service while holding a database transaction.
-- A write that books seats or moves money requires an `Idempotency-Key` header and is recorded in
-  `platform.idempotency_keys`; a repeat returns the first response.
-- Events for other modules or services go through the outbox in the same transaction.
+- The contract check (`validate` on every group) rejects requests that break the contract; the
+  end-to-end tests check every response against it. Business rules live in the service and answer `problem.Validation` (422),
+  `problem.Conflict` / `problem.InvalidState` (409) or `problem.NotFound` (404, also for "not yours").
+- A write runs in `s.tx.InTx(ctx, …)`: it sets the request context (actor, request id) for the audit
+  columns and change log, and a nested call joins the same transaction. Keep it short, and never call
+  the Payments service while holding it (do the call first, then the write; retries use the
+  idempotency key).
+- A write that books seats or moves money takes `g.Idempotent` on its route (`x-idempotency: required`
+  in the contract); a repeat returns the first response.
+- Events for other modules or services go through the outbox (`repo.Emit`) in the same transaction;
+  payloads carry ids only. Consumers run in the outbox relay (ADR 0008).
+- Staff actions record an `audit.Entry` in the same transaction.
+- Other modules are called only through their `module.go`. When two modules need each other, the
+  later one is linked with a `UseX` method in `cmd/core-api/main.go` (see `UseRatings`, `UseChats`).
+- Personal data: a module that stores it implements `Anonymise(ctx, userID)` and is registered with
+  `UseAnonymisers`; a module whose open work should block account deletion implements `DeletionBlocker`.
+- A time-based rule (expiry, closing, weekly run) is a background job in `cmd/core-api/jobs.go`
+  (or the Payments main): idempotent, batched, one instance at a time (ADR 0008).
 - Load only what the screen shows: select named columns, use keyset pagination, no `SELECT *`.
 - Never log request bodies. Log ids, never phone numbers, tokens or names.
 
 ## 4. Test
 
-- Handler test: each role that must be refused gets a 403 (customer on a driver route, an unapproved
-  driver, a staff token on a customer route), plus validation 400s.
-- Service test: the rule itself, including the idempotent repeat and the concurrent case where it matters.
-- `go test ./...` must pass, including `internal/archtest`.
+- The module's in-memory repository (`service/servicetest`) gets the new methods and mirrors the
+  database rules (unique keys, status checks), so the service and end-to-end tests see the same behaviour.
+- End-to-end test in `cmd/core-api/*_test.go`: `newApp(t)` wires every module in memory with the real
+  Payments service, and `a.call(...)` checks every response against the contract. Cover the
+  acceptance criteria by id, each role that must be refused (403), another user's resource (404),
+  bad input (422), the idempotent repeat, and jobs with `a.runJob(t, "<job name>")`.
+- Repository test against PostgreSQL (`dbtest.Core(t)` / `dbtest.Payments(t)`) for every new query;
+  it skips without `TEST_DATABASE_ADMIN_URL` and runs in CI.
+- `go vet ./...`, `gofmt -l .` and `go test ./...` must pass, including `internal/archtest` and
+  `TestRoutesMatchTheContract` (every route is in the contract).
 
 ## 5. In the pull request
 
