@@ -141,7 +141,8 @@ func (r *Repository) Conversations(ctx context.Context, userID uuid.UUID, after 
 		  LEFT JOIN LATERAL (SELECT x.user_id, x.participant_role FROM chat.conversation_participants x
 		                      WHERE x.conversation_id = c.id AND x.user_id <> p.user_id AND x.participant_role IN ('CUSTOMER', 'DRIVER')
 		                      ORDER BY x.created_at, x.user_id LIMIT 1) o ON true
-		  LEFT JOIN LATERAL (SELECT * FROM chat.messages y WHERE y.conversation_id = c.id ORDER BY y.id DESC LIMIT 1) m ON true
+		  LEFT JOIN LATERAL (SELECT y.id, y.sender_user_id, y.kind, y.body, y.client_message_id, y.redacted_at, y.created_at
+		                      FROM chat.messages y WHERE y.conversation_id = c.id ORDER BY y.id DESC LIMIT 1) m ON true
 		 WHERE p.user_id = $1
 		   AND ($2::timestamptz IS NULL OR (coalesce(m.created_at, c.created_at), c.id) < ($2, $3::uuid))
 		 ORDER BY active_at DESC, c.id DESC
