@@ -142,7 +142,7 @@ func (r *Repository) CreateBooking(ctx context.Context, n NewBooking) (uuid.UUID
 		VALUES ($1, $2, $3, 'CONFIRMED', $4,
 		        $5, CASE WHEN $6::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($6, $7::float8), 4326)::geography END,
 		        $8, CASE WHEN $9::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($9, $10::float8), 4326)::geography END,
-		        $11, $11 * $4, $11 * $4, $12, $13, $14, now())
+		        $11, $11::bigint * $4::smallint, $11::bigint * $4::smallint, $12, $13, $14, now())
 		RETURNING id`,
 		n.Ref, n.TripID, n.CustomerID, seats, pLabel, pLng, pLat, dLabel, dLng, dLat,
 		n.Price, n.Currency, n.PaymentMethod, n.IdempotencyKey).Scan(&id)

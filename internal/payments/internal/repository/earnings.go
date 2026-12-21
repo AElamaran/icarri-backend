@@ -94,7 +94,7 @@ func (r *Repository) AddEarning(ctx context.Context, n NewEarning) (Earning, err
 	e, err := scanEarning(q.QueryRow(ctx, `
 		INSERT INTO payments.earning_items (driver_user_id, booking_id, service_type, collection_method, route_label, gross_cents,
 		                                    commission_rule_id, commission_bps, commission_cents, net_cents, earned_at, settlement_id, ledger_txn_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6 - $9, $10, $11, $12)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6::bigint - $9::bigint, $10, $11, $12)
 		RETURNING `+earningColumns,
 		n.DriverID, n.BookingID, n.ServiceType, n.Collection, n.RouteLabel, n.Gross, n.Rule.ID, n.Rule.Bps, n.Commission,
 		n.EarnedAt, n.SettlementID, n.LedgerTxnID))
